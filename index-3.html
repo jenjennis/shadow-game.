@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Цена выхода из тени</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Идея: биржевой терминал для учебной игры. Крупные моно-цифры, узкий заголовочный шрифт, маска года «машины времени». */
+:root{
+  color-scheme: light;
+  --bg:#eef1f5; --panel:#ffffff; --panel2:#f5f7fa; --ink:#101826; --ink2:#4a566a; --ink3:#7a8599;
+  --line:#d5dbe4; --btn:#12263f; --btnink:#ffffff; --focus:#2a78d6;
+  --good:#0b7a53; --bad:#c7243d; --warn:#9a5b00;
+  --t0:#2a78d6; --t1:#eb6834; --t2:#1baf7a; --t3:#eda100; --t4:#e87ba4;
+  --fd:'IBM Plex Sans Condensed','Arial Narrow',system-ui,sans-serif;
+  --fb:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --fm:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#0d1420; --panel:#151e2d; --panel2:#1b2638; --ink:#eaf0f8; --ink2:#a4b1c4; --ink3:#74829a;
+    --line:#26324a; --btn:#e4ecf7; --btnink:#0d1420; --focus:#5598e7;
+    --good:#3fc58f; --bad:#ff7088; --warn:#e0a53a;
+    --t0:#3987e5; --t1:#d95926; --t2:#199e70; --t3:#c98500; --t4:#d55181;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0d1420; --panel:#151e2d; --panel2:#1b2638; --ink:#eaf0f8; --ink2:#a4b1c4; --ink3:#74829a;
+  --line:#26324a; --btn:#e4ecf7; --btnink:#0d1420; --focus:#5598e7;
+  --good:#3fc58f; --bad:#ff7088; --warn:#e0a53a;
+  --t0:#3987e5; --t1:#d95926; --t2:#199e70; --t3:#c98500; --t4:#d55181;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--fb);font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
+body.host{font-size:clamp(16px,1.2vw,24px)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h1,h2,h3{font-family:var(--fd);margin:0;line-height:1.1;text-wrap:balance;letter-spacing:.01em}
+.num{font-family:var(--fm);font-variant-numeric:tabular-nums}
+.wrap{max-width:1500px;margin:0 auto;padding:0 18px 40px}
+.pw{max-width:560px}
+
+/* верхняя панель */
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--fd);font-weight:700;font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em}
+.mark{display:inline-grid;place-items:center;width:30px;height:30px;background:var(--btn);color:var(--btnink);font-size:.8rem;border-radius:4px}
+.grow{flex:1}
+.pill{font-family:var(--fm);font-size:.82rem;padding:4px 10px;border:1px solid var(--line);border-radius:99px;color:var(--ink2);background:var(--panel2)}
+.sync{font-size:.8rem;color:var(--ink3);display:inline-flex;align-items:center;gap:6px}
+.sync::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ink3)}
+.sync.live::before{background:var(--good)} .sync.error::before{background:var(--bad)} .sync.local::before,.sync.code::before{background:var(--warn)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:transparent;padding:8px 14px;min-height:40px;color:var(--ink2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--btn);color:var(--btnink)}
+.seg button:disabled{opacity:.4;cursor:not-allowed}
+
+/* элементы */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.card h2{font-size:1.5rem;margin-bottom:10px}
+.card h3{font-size:1.1rem;margin-bottom:8px;color:var(--ink2);text-transform:uppercase;letter-spacing:.06em}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 20px;background:var(--btn);color:var(--btnink);border:0;border-radius:8px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.big{min-height:56px;font-size:1.1em;padding:12px 28px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--ink2)} .tiny{font-size:.82rem;color:var(--ink3)}
+.chip{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+.tname{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.badge{display:inline-block;font-size:.78rem;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--ink2);background:var(--panel2)}
+.good{color:var(--good)} .bad{color:var(--bad)}
+.hero{padding:26px 0 14px}
+.hero h1{font-size:clamp(2rem,5vw,3.6rem);text-transform:uppercase}
+.hero p{max-width:60ch;color:var(--ink2);margin:10px 0 0}
+.year{font-family:var(--fm);font-weight:600;font-size:clamp(2.4rem,6vw,4.4rem);letter-spacing:.08em;line-height:1}
+.year.hidden{color:var(--ink3)}
+.eyebrow{font-family:var(--fm);font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--ink3)}
+.facts{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.facts li{padding:10px 14px;border-left:4px solid var(--line);background:var(--panel2);border-radius:0 8px 8px 0}
+body.host .facts li{font-size:1.1em}
+.q{margin-top:14px;font-family:var(--fd);font-weight:700;font-size:1.3em}
+.timer{font-family:var(--fm);font-weight:600;font-size:clamp(2.6rem,6vw,5rem);line-height:1}
+.timer.low{color:var(--bad)}
+
+/* список команд */
+.team-card{border:1px solid var(--line);border-top:5px solid var(--c);border-radius:8px;padding:12px;background:var(--panel)}
+.team-card .row{flex-wrap:nowrap}
+.team-card ul{margin:8px 0 0;padding-left:18px;color:var(--ink2);min-height:1.4em}
+.prog{height:8px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin-top:6px}
+.prog>i{display:block;height:100%;background:var(--c);width:var(--w)}
+.lb{display:grid;gap:8px}
+.lb .r{display:grid;grid-template-columns:2ch 1fr auto auto;gap:12px;align-items:center;padding:8px 10px;border-radius:8px;background:var(--panel2)}
+.lb .r.me{outline:2px solid var(--focus)}
+.lb .pos{font-family:var(--fm);color:var(--ink3)}
+
+/* ползунки */
+.asset{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.asset label{font-weight:500}
+.asset .v{font-family:var(--fm);font-weight:600;text-align:right;min-width:4ch}
+.asset input[type=range]{grid-column:1/-1;width:100%;height:36px;accent-color:var(--btn)}
+.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rate button{min-height:52px;border:1px solid var(--line);background:var(--panel2);border-radius:8px;font-weight:600}
+.rate button.on{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.rate button:disabled{opacity:.4}
+textarea,input[type=text],input[type=number]{width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+textarea{min-height:76px;resize:vertical}
+.note{padding:12px 14px;border-radius:8px;background:var(--panel2);border:1px solid var(--line)}
+.note.insider{border-color:var(--warn);background:transparent}
+.note b{font-family:var(--fd)}
+.check{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.check input{width:22px;height:22px;margin-top:2px;accent-color:var(--btn);flex:none}
+
+/* лента доходностей */
+.tape{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.tape .c{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.tape .c small{display:block;color:var(--ink2);font-size:.8rem}
+.tape .c b{font-family:var(--fm);font-size:1.35em}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--ink2);font-size:.85rem}
+.scroll{overflow-x:auto}
+/* расходящиеся столбики */
+.brow{display:grid;grid-template-columns:minmax(90px,150px) 1fr;gap:10px;align-items:center;padding:6px 0}
+.btrack{position:relative;height:30px;display:grid;grid-template-columns:1fr 1fr}
+.btrack::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--line)}
+.bl,.br{display:flex;align-items:center;height:100%}
+.bl{justify-content:flex-end}
+.bar{height:100%;background:var(--c);border-radius:4px;min-width:3px}
+.bl .bar{border-radius:4px 0 0 4px}.br .bar{border-radius:0 4px 4px 0}
+.bval{font-family:var(--fm);font-weight:600;padding:0 8px;white-space:nowrap}
+.terms{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.terms .badge{font-size:.9em;color:var(--ink);border-color:var(--ink3)}
+.reason{margin:6px 0 0;padding-left:12px;border-left:3px solid var(--line);color:var(--ink2);font-size:.92em}
+details>summary{cursor:pointer;color:var(--ink2);padding:6px 0}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}
+svg text{fill:var(--ink2);font-family:var(--fb)}
+.medal{font-family:var(--fd);font-weight:700;font-size:1.05em}
+.center{text-align:center}
+#codeText{font-family:var(--fm);font-size:1rem;word-break:break-all}
+[hidden]{display:none!important}
+.spacer{height:12px}
+
+.step{display:flex;gap:12px;align-items:center;margin:26px 0 10px}
+.step h2{font-size:1.4rem}
+.sn{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--btn);color:var(--btnink);font-family:var(--fm);font-weight:600;flex:none}
+.howto{margin:0;padding:0;list-style:none;display:grid;gap:12px;counter-reset:n}
+.howto li{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;counter-increment:n}
+.howto li::before{content:counter(n);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--btn);color:var(--btnink);font-family:var(--fm);font-weight:600}
+.howto li>div{padding-top:4px}
+.choice{display:flex;flex-direction:column;gap:12px}
+.choice h2{font-size:1.8rem}
+.bigcode{display:block;width:100%;font-family:var(--fm);font-size:1.05rem}
+.roundbig{font-family:var(--fd);font-weight:700;font-size:clamp(2rem,4vw,3.2rem);text-transform:uppercase;line-height:1}
+.ok{color:var(--good);font-weight:600}
+.minibar{position:sticky;top:57px;z-index:4;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}
+.stickybtn{position:sticky;bottom:0;padding:12px 0;background:var(--bg)}
+
+.abar{display:grid;grid-template-columns:minmax(130px,1.3fr) 2fr 4.4em;gap:8px;align-items:center;margin:7px 0}
+.abl{font-size:.92em}
+.abt{position:relative;height:14px;background:var(--panel2);border-radius:4px}
+.abt i{position:absolute;top:0;bottom:0;border-radius:3px}
+.abt:after{content:'';position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--ink3)}
+.abv{font-family:var(--fm);text-align:right;font-weight:600;font-size:.92em}
+
+body{background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px}
+:root{--dot:rgba(16,24,38,.08)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--dot:rgba(255,255,255,.05)}}
+:root[data-theme="dark"]{--dot:rgba(255,255,255,.05)}
+.ticker{overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--line);background:var(--panel);font-family:var(--fm);font-size:.82rem;color:var(--ink2)}
+.ticker .track{display:inline-block;padding:7px 0;animation:tk 60s linear infinite}
+@keyframes tk{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){.ticker .track{animation:none}}
+.dots{display:flex;gap:7px;align-items:center}
+.dots i{width:11px;height:11px;border-radius:50%;background:var(--line)}
+.dots i.done{background:var(--btn)}
+.dots i.now{outline:2px solid var(--btn);outline-offset:2px}
+.roomcode{font-family:var(--fm);font-weight:600;font-size:clamp(3rem,9vw,6.5rem);letter-spacing:.16em;line-height:1}
+.mems{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:30px}
+.mem{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border:1px solid var(--line);border-radius:99px;background:var(--panel2);font-size:.92em}
+.mem .st{width:9px;height:9px;border-radius:50%;background:var(--ink3);flex:none}
+.mem.on .st{background:var(--good)}
+.mem.done{border-color:var(--good);font-weight:600}
+.pulse{animation:pl 1.6s ease-in-out infinite}
+@keyframes pl{50%{opacity:.4}}
+@media (prefers-reduced-motion: reduce){.pulse{animation:none}}
+.bnr{padding:12px 14px;border-radius:10px;border:1px solid var(--bad);color:var(--ink);background:var(--panel)}
+.pteam{padding:14px 16px;border-radius:12px;border:1px solid var(--line);border-left:8px solid var(--c);background:color-mix(in srgb,var(--c) 12%,var(--panel))}
+.qr{display:inline-block;background:#fff;padding:8px;border-radius:8px;line-height:0;margin-top:10px}
+.qr svg{width:min(220px,55vw);height:auto}
+.bigstat{font-family:var(--fm);font-weight:600;font-size:clamp(1.6rem,3vw,2.4rem)}
+.tc-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:nowrap}
+.tc-head .tname{font-size:1.15em}
+@media (max-width:520px){ .wrap{padding:0 12px 32px} .top{padding:10px 12px} }
+@media (prefers-reduced-motion: no-preference){ .prog>i{transition:width .3s} }
+.inds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.inds.compact{margin-top:8px}
+.ind{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);display:grid;gap:2px}
+.ind small{color:var(--ink2);font-size:.76rem;line-height:1.15}
+.ind b{font-size:1.25rem}.ind b i{font-style:normal;font-size:.8em;color:var(--ink3)}
+.ind span{font-size:.82rem}
+.dls{display:flex;gap:6px;flex-wrap:wrap}
+.dl{font-family:var(--fm);font-size:.82rem;padding:2px 8px;border-radius:6px;background:var(--panel2);border:1px solid var(--line)}
+.dl.good{color:var(--good);border-color:var(--good)}.dl.bad{color:var(--bad);border-color:var(--bad)}
+.warn{color:var(--warn)}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--panel);min-height:64px}
+.opt.on{border-color:var(--btn);background:var(--panel2)}
+.opt:disabled{opacity:.45;cursor:not-allowed}
+.opt .ol{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--btn);color:var(--btnink);font-family:var(--fm);font-weight:600;flex:none}
+.opt .ob{display:block}.opt .chips{display:block;margin-top:6px}
+.badge.real{background:color-mix(in srgb,var(--good) 18%,transparent);border-color:var(--good);color:var(--good)}
+.casecard{border-left:6px solid var(--warn)}
+.eventcard{border-left:6px solid var(--bad)}
+.mark{font-size:.6rem;width:auto;padding:0 6px}
+
+/* ===== тема «Тень»: тёмная, тёплая, с засечками ===== */
+html:root,html:root:not([data-theme="light"]),html:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0e0e11; --panel:#17171c; --panel2:#202027; --ink:#efe9dc; --ink2:#b9b1a1; --ink3:#857c6c;
+  --line:#2f2e36; --btn:#ece4d2; --btnink:#17140d; --focus:#f2b441;
+  --good:#63d6a4; --bad:#ff7d6e; --warn:#f2b441;
+  --t0:#4cc9c0; --t1:#ff7d6e; --t2:#b79cff; --t3:#f2b441; --t4:#e87ba4;
+  --fd:'Playfair Display',Georgia,'Times New Roman',serif;
+  --fb:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --fm:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  --dot:transparent;
+}
+html,body{background-color:var(--bg)}
+body{background-image:radial-gradient(ellipse 70% 40% at 15% -5%,rgba(242,180,65,.13),transparent 70%),radial-gradient(ellipse 60% 40% at 100% 0%,rgba(183,156,255,.08),transparent 70%);background-size:auto;background-attachment:fixed}
+h1,h2,h3{letter-spacing:0;font-weight:700}
+.hero h1{text-transform:none;font-size:clamp(2.2rem,5.5vw,4rem);font-weight:800;line-height:1.05}
+.hero h1::after{content:"";display:block;width:90px;height:4px;background:var(--warn);margin-top:14px;border-radius:2px}
+.brand{font-family:var(--fd);text-transform:none;letter-spacing:0;font-size:1.25rem;font-weight:700}
+.mark{width:32px;height:32px;border-radius:50%;background:linear-gradient(90deg,var(--btn) 50%,#3a362b 50%);color:transparent;font-size:0;padding:0;box-shadow:0 0 0 2px var(--panel),0 0 0 3px var(--ink3)}
+.top{background:rgba(23,23,28,.92);backdrop-filter:blur(6px)}
+.card{border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.28)}
+.card h3{text-transform:none;letter-spacing:0;font-family:var(--fb);font-weight:700;font-size:1rem;color:var(--warn)}
+.card h2{font-weight:700}
+.roundbig{text-transform:none}
+.btn{border-radius:12px}
+.team-card{border-radius:12px;border-top-width:4px;background:var(--panel2)}
+.note,.ind,.facts li{background:var(--panel2)}
+.opt{border-radius:14px;background:var(--panel2)}
+.opt.on{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--panel2))}
+.opt .ol{background:var(--warn);color:#17140d}
+.sn,.howto li::before{background:var(--warn);color:#17140d}
+.seg button.on{background:var(--warn);color:#17140d}
+.casecard{border-left-color:var(--t2)}
+.casecard .eyebrow{color:var(--t2)}
+.eventcard{border-left-color:var(--bad)}
+.pteam{border-radius:14px}
+.badge{background:var(--panel)}
+.lb .r{border-radius:10px}
+.timer{color:var(--warn)} .timer.low{color:var(--bad)}
+.dots i.done{background:var(--warn)} .dots i.now{outline-color:var(--warn)}
+.prog>i{box-shadow:0 0 8px var(--c)}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap pw"><p class="muted" style="padding-top:40px">Загрузка игры…</p></div></div>
+<script>
+/* ===== Движок игры «Цена выхода из тени» (условная учебная модель) ===== */
+const TEAMS = [
+  { name: 'Аврора', short: 'Аврора' },
+  { name: 'Борея', short: 'Борея' },
+  { name: 'Вега', short: 'Вега' },
+  { name: 'Гелиос', short: 'Гелиос' }
+];
+/* показатели: S тень, B бюджет, T доверие, U безработица, I инвестиции, C коррупция */
+const IND = ['S', 'B', 'T', 'U', 'I', 'C'];
+const IND_INFO = {
+  S: { name: 'Тень в экономике', unit: '% ВВП', lowGood: true },
+  B: { name: 'Бюджет', unit: 'млрд', lowGood: false },
+  T: { name: 'Доверие к власти', unit: '%', lowGood: false },
+  U: { name: 'Безработица', unit: '%', lowGood: true },
+  I: { name: 'Инвестиции', unit: 'из 100', lowGood: false },
+  C: { name: 'Коррупция', unit: 'из 100', lowGood: true }
+};
+const LIMITS = { S: [0, 60], B: [0, 120], T: [0, 100], U: [2, 25], I: [0, 100], C: [0, 100] };
+const START = { S: 30, B: 50, T: 70, U: 8, I: 60, C: 40 };
+const clampInd = (k, v) => Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v));
+
+/* Кейсы-шаги. g — номер раунда (1–4), k — номер кейса в раунде (1–2), real — вариант, выбранный в реальной истории */
+const OPT_ = (id, title, cost, d, cond) => ({ id, title, desc: '', cost, d, cond: cond || null });
+const COND_ = (text, when, d) => ({ text, when, d });
+const ROUNDS = [
+  { g: 1, k: 1, id: 'georgia', topic: 'Коррупция', title: 'Дорожная полиция', real: 'c',
+    situation: 'Вы стали новым правительством. Дорожная полиция настолько коррумпирована, что граждане считают взятки частью повседневной жизни. Внутренние расследования почти не помогают: сотрудники защищают друг друга.',
+    options: [
+      OPT_('a', 'Увеличить штрафы за получение взяток и чаще проводить проверки.', 4, { S: 0, B: 0, T: -1, U: 0, I: -1, C: -3 }, COND_('Если коррупция выше 45, сотрудники прикрывают друг друга', s => s.C > 45, { C: 3, T: -2 })),
+      OPT_('b', 'Повысить зарплаты всем действующим сотрудникам, не меняя структуру полиции.', 8, { S: -1, B: 0, T: 1, U: 0, I: 1, C: -4 }, COND_('Если бюджет меньше 20, денег на зарплаты не хватает', s => s.B < 20, { I: -3, T: -2 })),
+      OPT_('c', 'Распустить старую дорожную полицию, набрать новый штат и изменить систему отбора и контроля.', 9, { S: -2, B: 5, T: 7, U: 1, I: 4, C: -11 }, COND_('Если доверие ниже 45%, новой полиции не верят', s => s.T < 45, { T: -3, C: 3 })),
+      OPT_('d', 'Передать контроль за дорожной полицией частным организациям.', 3, { S: 1, B: 0, T: -5, U: 0, I: -2, C: 4 })
+    ],
+    case: { country: 'Грузия', year: '2004', title: 'Перестройка дорожной полиции',
+      problem: 'В начале 2000-х дорожная полиция Грузии считалась одним из самых коррумпированных институтов. Водители регулярно платили инспекторам взятки, должности нередко фактически покупались, а официальные зарплаты были низкими или выплачивались нерегулярно.',
+      action: ['Практически полностью распустили старую дорожную полицию и уволили около 16 тысяч сотрудников.', 'Создали новую патрульную полицию с существенно меньшим штатом и набрали людей через обновлённую систему отбора.', 'Повысили зарплаты, дали технику, автомобили и форму.', 'Изменили организацию работы и усилили централизованный контроль.'],
+      result: 'По опросам, доля граждан, которым приходилось давать взятку, заметно сократилась. В опросах IRI благоприятное отношение к полиции выросло с 49% до 77% к октябрю 2005 года.',
+      downside: 'Позже доверие частично снизилось на фоне новых скандалов. Государство не латало старую систему штрафами, а заменило её новой.', source: 'опросы IRI, 2005' } },
+  { g: 1, k: 2, id: 'ukraine', topic: 'Коррупция', title: 'Государственные закупки', real: 'b',
+    situation: 'Государственные учреждения регулярно закупают оборудование по ценам значительно выше рыночных. Победители тендеров часто оказываются компаниями, связанными с чиновниками.',
+    options: [
+      OPT_('a', 'Передать все государственные закупки одной государственной компании.', 3, { S: 1, B: -1, T: -4, U: 0, I: -3, C: 4 }),
+      OPT_('b', 'Создать открытую электронную площадку, где видны условия тендеров, участники и результаты.', 7, { S: -2, B: 8, T: 4, U: 0, I: 3, C: -8 }, COND_('Если коррупция выше 50, сговоры остаются', s => s.C > 50, { B: -3, C: 2 })),
+      OPT_('c', 'Запретить компаниям, ранее нарушавшим закон, участвовать в любых государственных закупках бессрочно.', 3, { S: 0, B: -1, T: -1, U: 0, I: -4, C: -1 }),
+      OPT_('d', 'Увеличить количество бумажных документов и согласований перед каждым тендером.', 2, { S: 1, B: 0, T: -3, U: 0, I: -3, C: 3 })
+    ],
+    case: { country: 'Украина', year: '2015–2016', title: 'Электронные закупки ProZorro',
+      problem: 'До реформы закупки проводились непрозрачно. Информация о тендерах была труднодоступной, а компании могли заранее договариваться о победителе. Это позволяло завышать цены и распределять контракты между выбранными поставщиками.',
+      action: ['Запустили электронную систему ProZorro с принципом «Все видят всё».', 'Госорганизации обязали размещать закупки в системе.', 'Информация о тендерах, предложениях, результатах и победителях стала публичной.', 'Журналисты и общественные организации получили возможность анализировать закупки и находить подозрительные сделки.'],
+      result: 'Система повысила прозрачность закупок и облегчила выявление подозрительных тендеров.',
+      downside: 'Цифровая открытость не устранила сговоры: компании всё ещё могут координировать предложения, а коррупционные риски сохраняются на этапе формирования условий тендера.', source: 'ProZorro, 2015–2016' } },
+  { g: 2, k: 1, id: 'belgium', topic: 'Нелегальная занятость', title: 'Работа по дому без договора', real: 'b',
+    situation: 'Тысячи семей нанимают уборщиков и помощников по дому без оформления: не хотят платить налоги и взносы, расплачиваются наличными. Одними штрафами проблему не решить: официальные услуги слишком дорогие для населения.',
+    options: [
+      OPT_('a', 'Значительно увеличить штрафы для семей, нанимающих работников без договора.', 4, { S: -2, B: 4, T: -4, U: 1, I: -1, C: 0 }, COND_('Если доверие ниже 50%, штрафам сопротивляются', s => s.T < 50, { T: -3, S: 1 })),
+      OPT_('b', 'Ввести специальные субсидированные ваучеры, которыми семьи смогут оплачивать официальные бытовые услуги.', 9, { S: -5, B: 6, T: 4, U: -1, I: 3, C: 0 }, COND_('Если бюджет меньше 20, субсидий не хватает и спрос падает', s => s.B < 20, { S: 2, T: -2 })),
+      OPT_('c', 'Полностью освободить бытовых работников от налогов, даже если они работают неофициально.', 3, { S: 1, B: -4, T: 1, U: 0, I: -1, C: 1 }),
+      OPT_('d', 'Запретить частным лицам нанимать бытовых работников напрямую.', 4, { S: 2, B: -1, T: -4, U: 1, I: -2, C: 1 })
+    ],
+    case: { country: 'Бельгия', year: '2001–2004', title: 'Сервисные ваучеры',
+      problem: 'В Бельгии уборка, глажка и помощь по дому выполнялись неофициально: семьи нанимали работников напрямую и платили наличными. Работники не имели полноценной социальной защиты, а государство теряло налоги и взносы. Официальное оформление обходилось семье дороже и требовало больше хлопот.',
+      action: ['В 2004 году расширили систему Service Vouchers, запущенную в 2001 году.', 'Семья покупала ваучер по субсидированной цене, один ваучер оплачивал час услуги.', 'Работника официально нанимала специализированная компания: платила зарплату и социальные отчисления.', 'Государство компенсировало разницу между ценой ваучера и реальной стоимостью легальной услуги.'],
+      result: 'К 2018 году в системе работало около 150 тысяч человек. Исследование показало, что использование незадекларированных бытовых услуг сократилось примерно вдвое. Система помогла трудоустройству женщин с низким и средним образованием.',
+      downside: 'Программа обходилась государству дорого. По данным ОЭСР, сокращение субсидий снижало спрос на ваучеры в отдельных регионах.', source: 'ОЭСР, исследование бельгийской программы' } },
+  { g: 2, k: 2, id: 'mexico', topic: 'Нелегальная занятость', title: 'Молодёжь без официальной работы', real: 'b',
+    situation: 'Тысячи молодых специалистов не хотят устраиваться официально: начальная зарплата низкая, а оформление и отчисления уменьшают доход. Вы хотите стимулировать легальную работу, но не хотите постоянно увеличивать расходы бюджета.',
+    options: [
+      OPT_('a', 'Увеличить штрафы для работодателей, нанимающих молодых людей без оформления.', 4, { S: -2, B: 4, T: -4, U: 1, I: -2, C: 0 }, COND_('Если доверие ниже 50%, штрафы вызывают недовольство', s => s.T < 50, { T: -3 })),
+      OPT_('b', 'Предоставлять молодым специалистам временные денежные выплаты при условии официального трудоустройства.', 6, { S: -3, B: 3, T: 3, U: -2, I: 3, C: 0 }, COND_('Если бюджет меньше 18, выплат хватает не всем', s => s.B < 18, { S: 2, T: -1 })),
+      OPT_('c', 'Полностью отменить социальные отчисления для всех молодых работников на первые пять лет.', 3, { S: -1, B: -6, T: 2, U: -1, I: 1, C: 0 }),
+      OPT_('d', 'Обязать все компании ежегодно нанимать определённое количество выпускников.', 3, { S: 0, B: -2, T: -3, U: 1, I: -4, C: 0 })
+    ],
+    case: { country: 'Мексика', year: 'эксперимент в Сан-Луис-Потоси', title: 'Временные выплаты за официальную работу',
+      problem: 'В Мексике выпускники профессиональных учебных заведений часто не находили официальную работу. Зарплата на официальных должностях была небольшой, а легальное трудоустройство означало документы и отчисления. Некоторые выбирали неофициальную занятость: быстрее получать деньги, пусть и без защиты.',
+      action: ['Исследователи вместе с Министерством образования испытали временные денежные стимулы на 1 924 выпускниках.', 'Участников разделили на экспериментальную и контрольную группы.', 'Экспериментальной группе предложили около 45 долларов в месяц в течение шести месяцев при условии официальной работы.', 'Занятость проверяли по данным системы социального страхования. Деньги получал сам работник, а не работодатель.'],
+      result: 'По исследованию Всемирного банка, вероятность официального трудоустройства выпускников профучилищ выросла на 4,2 процентного пункта за два года (примерно на 14,5%). Число постоянных официальных рабочих мест выросло на 5 процентных пунктов, примерно на 25% относительно контрольной группы. После окончания выплат эффект не исчез полностью.',
+      downside: 'Выплаты требуют финансирования. На выпускников обычных школ, ориентированных на продолжение учёбы, программа так не повлияла: одна и та же программа не работает одинаково для всех групп.', source: 'Всемирный банк' } },
+  { g: 3, k: 1, id: 'israel', topic: 'Нелегальный рынок органов', title: 'Покупка почек за границей', real: 'b',
+    situation: 'В стране развит нелегальный рынок почек. Обеспеченные пациенты покупают органы за границей, а посредники находят людей из бедных регионов, готовых продать почку из-за тяжёлого положения. Внутри страны не хватает добровольных доноров, пациенты годами ждут трансплантации.',
+    options: [
+      OPT_('a', 'Полностью разрешить продажу органов, установив государственные цены и медицинский контроль.', 5, { S: -2, B: 2, T: -6, U: 0, I: -1, C: 2 }, COND_('Если доверие ниже 60%, общество резко против', s => s.T < 60, { T: -4 })),
+      OPT_('b', 'Запретить финансирование незаконных трансплантаций за рубежом и компенсировать расходы людям, добровольно отдающим органы.', 9, { S: -4, B: 2, T: 6, U: 0, I: 2, C: -2 }, COND_('Если доверие ниже 55%, приоритет доноров вызывает споры', s => s.T < 55, { T: -3 })),
+      OPT_('c', 'Увеличить сроки тюремного заключения для посредников, не меняя систему донорства.', 3, { S: -1, B: 0, T: 1, U: 0, I: 0, C: -1 }),
+      OPT_('d', 'Разрешить продажу органов только людям с низкими доходами, чтобы они могли улучшить своё финансовое положение.', 4, { S: 1, B: 0, T: -8, U: 0, I: -3, C: 3 })
+    ],
+    case: { country: 'Израиль', year: '2008', title: 'Закон о трансплантации органов',
+      problem: 'В Израиле остро не хватало донорских органов, особенно почек. Часть пациентов ездила за границу, где операции были связаны с коммерческой покупкой органов у бедных людей. Израильские страховщики иногда возмещали расходы на такие операции, поддерживая спрос. Внутри страны потенциальные доноры сталкивались с потерей заработка и расходами на лечение.',
+      action: ['Запретили финансирование незаконных трансплантаций за рубежом.', 'Ввели приоритет в очереди на орган для тех, кто зарегистрировался как потенциальный донор.', 'Живым донорам стали компенсировать потерю заработка, поездки, страхование и другие расходы.', 'Вознаграждение за сам орган не разрешили: компенсировать можно только расходы и потери.'],
+      result: 'По исследованию в American Journal of Transplantation (2013): трансплантации почек за рубежом сократились с 143 в год (медиана) до менее 45, а от живых доноров внутри страны выросли с 56 до 78. В 2011 году их число достигло 117. Число посмертных доноров выросло с 7,8 до 11,4 на миллион населения.',
+      downside: 'Приоритет для зарегистрированных доноров вызвал этические споры о справедливости. Компенсации требуют бюджета, а реформа не устраняет дефицит органов полностью.', source: 'American Journal of Transplantation, 2013' } },
+  { g: 3, k: 2, id: 'spain', topic: 'Нелегальный рынок органов', title: 'Нехватка органов и посредники', real: 'a', event: 'crisis',
+    situation: 'Тысячи пациентов ждут трансплантации. Из-за нехватки органов появляются нелегальные посредники. При этом больницы не всегда выявляют потенциальных доноров, а медицинские работники плохо подготовлены.',
+    options: [
+      OPT_('a', 'Создать централизованную организацию, назначить координаторов донорства в больницах и обучить медицинский персонал.', 10, { S: -3, B: 4, T: 6, U: 0, I: 2, C: -2 }, COND_('Если бюджет меньше 25, дорогая система бьёт по казне', s => s.B < 25, { T: -2, I: -2 })),
+      OPT_('b', 'Разрешить частным компаниям самостоятельно искать доноров и организовывать трансплантации.', 3, { S: 2, B: 0, T: -6, U: 0, I: -1, C: 4 }),
+      OPT_('c', 'Увеличить наказание за покупку органов, не меняя систему донорства.', 3, { S: -1, B: 0, T: 1, U: 0, I: 0, C: -1 }),
+      OPT_('d', 'Увеличить государственные расходы исключительно на зарубежные трансплантации пациентов.', 5, { S: 3, B: -3, T: -4, U: 0, I: -1, C: 2 })
+    ],
+    case: { country: 'Испания', year: '1989', title: 'Национальная организация трансплантации (ONT)',
+      problem: 'В конце 1980-х Испания сталкивалась с нехваткой донорских органов. Больницы не могли вовремя выявлять доноров, персонал не имел нужной подготовки, а родственникам умерших было трудно объяснить процедуру. Дефицит создавал условия для нелегальных посредников.',
+      action: ['Создали центральную организацию ONT, которая координировала больницы, регионы и трансплантационные центры.', 'Ввели в больницах подготовленных координаторов донорства.', 'Обучили врачей и медсестёр разговору с родственниками умерших.', 'Ввели постоянный контроль: больницы разбирали случаи смерти, чтобы не упускать возможных доноров.'],
+      result: 'За 1989–1999 годы посмертных доноров стало больше с 550 до 1 334, доноры на миллион населения выросли с 14,3 до 33,6, а всего пересаженных органов стало больше с 1 302 до 3 330 (рост на 156%).',
+      downside: 'Система требует расходов на обучение, координацию и работу больниц. Реформа была нацелена на дефицит органов и легальное донорство, а её влияние на чёрный рынок напрямую не измеряли.', source: 'исследование испанской системы трансплантации, 2002' } },
+  { g: 4, k: 1, id: 'singapore', topic: 'Отмывание денег', title: 'Иностранные капиталы в банках', real: 'b',
+    situation: 'Ваша страна — крупный международный финансовый центр. Группа иностранцев переводит через местные банки деньги, полученные преступным путём: регистрирует компании, открывает счета, покупает дорогую недвижимость, автомобили и драгоценности.',
+    options: [
+      OPT_('a', 'Запретить иностранным гражданам открывать банковские счета и регистрировать компании.', 3, { S: -1, B: -1, T: 0, U: 0, I: -8, C: 0 }),
+      OPT_('b', 'Усилить финансовый мониторинг, проверять происхождение крупных средств и совместно с правоохранительными органами расследовать подозрительные операции.', 9, { S: -5, B: 9, T: 2, U: 0, I: 4, C: -3 }, COND_('Если коррупция выше 50, в мониторинге остаются дыры', s => s.C > 50, { S: 3 })),
+      OPT_('c', 'Увеличить налоги на покупку дорогой недвижимости и автомобилей.', 3, { S: -1, B: 4, T: -3, U: 0, I: -3, C: 0 }),
+      OPT_('d', 'Разрешить банкам не проверять происхождение средств, если клиент предоставляет документы о регистрации компании.', 1, { S: 5, B: -3, T: -3, U: 0, I: -2, C: 5 })
+    ],
+    case: { country: 'Сингапур', year: '2022–2024', title: 'Расследование сети отмывания денег',
+      problem: 'Через Сингапур проходят огромные международные переводы. В 2023 году раскрыли сеть иностранцев, подозреваемых в отмывании денег зарубежной организованной преступности. Они регистрировали компании, переводили деньги через банки по поддельным документам и скупали недвижимость, автомобили, часы, ювелирные изделия и золото.',
+      action: ['Расследование началось в 2022 году: полиция и финансовые органы анализировали подозрительные операции из банков.', '15 августа 2023 года провели одновременную операцию по нескольким адресам и арестовали 10 иностранцев.', 'Изъяли или заморозили активы больше чем на 3 млрд сингапурских долларов: счета, недвижимость, наличные, криптовалюты, автомобили, золото.', 'Позже создали межведомственный комитет, который пересмотрел систему борьбы с отмыванием денег.'],
+      result: 'К ноябрю 2024 года все 10 арестованных были осуждены на сроки от 13 до 17 месяцев. Около 944 млн сингапурских долларов (92,1% связанных с ними активов) передали государству, ещё около 1,85 млрд по делам 15 других фигурантов.',
+      downside: 'Даже развитая система контроля не гарантирует, что масштабное отмывание не случится. Основная часть конфискации связана с небольшим числом дел. В оценке FATF 2026 года сказано, что Сингапуру ещё нужно улучшать выявление и доведение до суда дел о некоторых финансовых преступлениях.', source: 'полиция Сингапура, ноябрь 2024; FATF' } },
+  { g: 4, k: 2, id: 'nigeria', topic: 'Отмывание денег', title: 'Возврат украденных активов', real: 'b',
+    situation: 'Бывшие высокопоставленные чиновники вывели за границу сотни миллионов долларов. Иностранное государство нашло эти деньги и готово вернуть. Но вы опасаетесь, что после возвращения средства снова похитят местные чиновники.',
+    options: [
+      OPT_('a', 'Перевести все деньги в государственный бюджет и разрешить правительству самостоятельно распределять их.', 2, { S: 1, B: 6, T: -5, U: 0, I: -2, C: 5 }, COND_('Если коррупция выше 45, деньги снова растащат', s => s.C > 45, { B: -4, C: 2 })),
+      OPT_('b', 'Направить деньги на социальные программы, привлекая международные организации и независимых наблюдателей для контроля расходов.', 5, { S: -2, B: 3, T: 7, U: -1, I: 3, C: -4 }, COND_('Если коррупция выше 55, наблюдателям мешают работать', s => s.C > 55, { T: -2, C: 2 })),
+      OPT_('c', 'Оставить все средства на счетах иностранного государства, не возвращая их.', 1, { S: 0, B: 0, T: -4, U: 0, I: -1, C: 0 }),
+      OPT_('d', 'Разделить деньги между государственными ведомствами, которые участвовали в расследовании.', 2, { S: 1, B: 2, T: -5, U: 0, I: -1, C: 4 })
+    ],
+    case: { country: 'Нигерия и Швейцария', year: '2014–2020', title: 'Возврат активов семьи Абачи',
+      problem: 'В 1990-е при президенте Сани Абаче из казны Нигерии вывели огромные суммы, которые размещали на зарубежных счетах, в том числе в Швейцарии. После смерти Абачи в 1998 году начались расследования, и швейцарские власти заморозили связанные с его семьёй активы. Вернуть деньги без международного сотрудничества было практически невозможно.',
+      action: ['В 2014 году Швейцария конфисковала около 321 млн долларов, связанных с семьёй Абачи.', 'В декабре 2017 года Нигерия, Швейцария и Всемирный банк подписали специальное соглашение.', 'Деньги направили на программу денежных выплат малообеспеченным семьям.', 'Всемирный банк следил за расходами, а независимые общественные организации проверяли, доходят ли выплаты до людей.'],
+      result: 'К концу июня 2020 года из 321 млн долларов распределили 113,3 млн. Помощь получили более 800 тысяч домохозяйств, это более 4 млн человек.',
+      downside: 'Возврат оказался долгим: к середине 2020 года распределили только часть средств. Без постоянного контроля возвращённые деньги могут снова быть похищены или потрачены не по назначению.', source: 'Всемирный банк, 2020' } }
+];
+/* бездействие: команда не выбрала реформу */
+const NONE_OPT = { id: 'n', title: 'Бездействие', desc: 'Ничего не делаем, проблема растёт.', cost: 0,
+  d: [{ S: 2, B: -2, T: -3, U: 1, I: -2, C: 2 }, { S: 1, B: -2, T: -5, U: 0, I: -4, C: 4 }, { S: 3, B: -2, T: -5, U: 1, I: -1, C: 3 }, { S: 4, B: -3, T: -3, U: 0, I: -4, C: 3 }], cond: null };
+
+const EVENTS = {
+  protest: { id: 'protest', title: 'Протесты', calm: 'Общество пережило реформы спокойно, недовольство не переросло в протест.',
+    pick: s => s.T < 50 ? 'hard' : s.T < 65 ? 'soft' : 'none',
+    hard: { text: 'Недовольство вышло на улицы: массовые протесты, инвесторы пугаются.', d: { T: -8, U: 1, I: -6 } },
+    soft: { text: 'Прошли небольшие митинги. Власть показала, что слышит людей, но осадок остался.', d: { T: -3, I: -2 } },
+    none: { text: 'Доверие высокое, протесты не состоялись.', d: { T: 1 } } },
+  crisis: { id: 'crisis', title: 'Мировой кризис', calm: '',
+    pick: s => (s.B < 20 ? 'hard' : s.B < 35 ? 'soft' : 'none'),
+    hard: { text: 'Мировой кризис ударил по стране без подушки безопасности: бюджет трещит, растёт безработица.', d: { B: -12, U: 2, I: -8 } },
+    soft: { text: 'Мировой кризис ощутимо ударил по казне, но резервы помогли удержаться.', d: { B: -6, U: 1, I: -4 } },
+    none: { text: 'Большой запас в бюджете помог пройти кризис с небольшими потерями.', d: { B: -2, I: -2 } },
+    extra: { when: s => s.S >= 25, text: 'Теневая экономика не платит налоги, поэтому в кризис казна получила ещё меньше.', d: { B: -4, U: 1 } } }
+};
+
+const startState = () => Object.assign({}, START);
+function applyD(s, d) { const o = Object.assign({}, s); IND.forEach(k => { if (d && d[k]) o[k] = clampInd(k, o[k] + d[k]); }); return o; }
+const optFor = (r, id) => id === 'n' ? NONE_OPT : ROUNDS[r - 1].options.find(o => o.id === id) || NONE_OPT;
+const canAfford = (opt, s) => opt.cost <= s.B;
+const sumD = (a, b) => { const o = {}; IND.forEach(k => { const v = (a && a[k] || 0) + (b && b[k] || 0); if (v) o[k] = v; }); return o; };
+
+/* один шаг команды: реформа, условный модификатор, потом событие раунда (если есть) */
+function stepTeam(r, state, optId, team) {
+  let opt = optFor(r, optId), forced = false;
+  if (!canAfford(opt, state)) { opt = NONE_OPT; forced = true; }
+  const base = opt.id === 'n' ? NONE_OPT.d[ROUNDS[r - 1].g - 1] : opt.d;
+  const condOn = !!(opt.cond && opt.cond.when(state));
+  const spend = { B: -opt.cost };
+  let delta = sumD(base, spend);
+  if (condOn) delta = sumD(delta, opt.cond.d);
+  let after = applyD(state, delta);
+  let ev = null;
+  const R = ROUNDS[r - 1];
+  if (R.event) {
+    const E = EVENTS[R.event], sev = E.pick(after);
+    let d = Object.assign({}, E[sev].d), extra = null;
+    if (E.extra && E.extra.when(after)) { d = sumD(d, E.extra.d); extra = E.extra.text; }
+    ev = { id: E.id, sev, text: E[sev].text, extra, d };
+    after = applyD(after, d);
+  }
+  return { opt: opt.id, forced, condOn, condText: condOn ? opt.cond.text : '', delta, ev, before: state, after };
+}
+
+/* итоговый индекс */
+const WEIGHTS = { S: .30, B: .15, T: .20, I: .15, C: .10, U: .10 };
+function computeIndex(s) {
+  const n = {
+    S: (40 - s.S) / 35 * 100, B: s.B / 60 * 100, T: s.T, I: s.I, C: 100 - s.C, U: (16 - s.U) / 13 * 100
+  };
+  IND.forEach(k => n[k] = Math.min(100, Math.max(0, n[k])));
+  let score = 0; IND.forEach(k => score += n[k] * WEIGHTS[k]);
+  const pen = [];
+  if (s.T < 40) pen.push({ text: 'доверие ниже 40%', v: -10 });
+  if (s.B < 10) pen.push({ text: 'бюджет ниже 10', v: -10 });
+  if (s.U > 12) pen.push({ text: 'безработица выше 12%', v: -8 });
+  if (s.I < 40) pen.push({ text: 'инвестиции ниже 40', v: -8 });
+  const p = pen.reduce((a, b) => a + b.v, 0);
+  return { raw: score, pen, total: Math.round((score + p) * 10) / 10, parts: n };
+}
+function computeAwards(finals) {
+  const idxMax = (arr, f) => arr.map((s, i) => [f(s), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1])[0][1];
+  return {
+    clean: idxMax(finals, s => START.S - s.S),
+    trust: idxMax(finals, s => s.T),
+    budget: idxMax(finals, s => s.B),
+    honest: idxMax(finals, s => START.C - s.C)
+  };
+}
+/* голос команды: большинство, при равенстве побеждает более поздний голос */
+function aggregate(votes) {
+  if (!votes.length) return { opt: 'n', auto: true, counts: {}, voters: 0 };
+  const cnt = {}, last = {};
+  votes.forEach((v, i) => { cnt[v.opt] = (cnt[v.opt] || 0) + 1; last[v.opt] = i; });
+  const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || last[b] - last[a])[0];
+  return { opt: best, auto: false, counts: cnt, voters: votes.length };
+}
+function randomChoice(r, state) {
+  const aff = ROUNDS[r - 1].options.filter(o => canAfford(o, state));
+  return aff.length ? aff[Math.floor(Math.random() * aff.length)].id : 'n';
+}
+// = { TEAMS, IND, IND_INFO, START, ROUNDS, NONE_OPT, EVENTS, stepTeam, computeIndex, computeAwards, aggregate, randomChoice, canAfford, optFor };
+
+
+
+/* ===================== ПРИЛОЖЕНИЕ ===================== */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (x, d = 1) => Number(x).toFixed(d).replace('.', ',');
+const rd1 = x => Math.round(x * 10) / 10;
+const sg = x => (x > 0 ? '+' : x < 0 ? '−' : '') + String(Math.abs(rd1(x))).replace('.', ',');
+const chip = i => `<span class="chip" style="background:var(--t${i})"></span>`;
+const tname = i => `<span class="tname">${chip(i)}${esc(TEAMS[i].name)}</span>`;
+const mmss = s => { s = Math.max(0, s); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const goodCls = (k, dv) => dv === 0 ? '' : ((dv > 0) !== IND_INFO[k].lowGood ? 'good' : 'bad');
+
+const BASE = 'sh26';
+const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+const MQTT_LIBS = ['https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js', 'https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js'];
+const QR_LIBS = ['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js', 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'];
+const NT = 4, NR = ROUNDS.length, FIXED_ROOM = 'SHDW';
+const stepLabel = r => `Раунд ${ROUNDS[r - 1].g} · кейс ${ROUNDS[r - 1].k}`;
+const LET = 'АБВГ';
+
+const ctx = { view: 'choose', net: 'idle', hostSeen: false };
+let S = null, P = {}, O = {}, V = {};
+let room = '', client = null, netGen = 0;
+const uid = (() => { try { let u = localStorage.getItem('sh-uid'); if (!u) { u = 'u' + Math.random().toString(36).slice(2, 10); localStorage.setItem('sh-uid', u); } return u; } catch (e) { return 'u' + Math.random().toString(36).slice(2, 10); } })();
+let manual = {}, codes = {}, seenCodes = new Set();
+const cs = { name: '', team: null, round: 1, code: '', room: '', joined: false, pick: null };
+const ui = { cfgDur: 60, confirmReset: false, ingestMsg: '', autoBots: false, manualOpen: false, restored: false, sent: false, pickKey: '', joinErr: '' };
+let lastKey = '', renderT = null;
+const $app = document.getElementById('app');
+
+const rounds = () => S ? S.history.length : 0;
+const stateNow = () => S && S.history.length ? S.history[S.history.length - 1].res.map(x => x.after) : Array(NT).fill(0).map(startState);
+const newState = dur => ({ gid: String(Date.now()), phase: 'lobby', round: 0, n: NT, dur, deadline: 0, history: [] });
+const T = s => `${BASE}/${room}/${s}`;
+const newRoom = () => FIXED_ROOM;
+function saveCs() { try { localStorage.setItem('sh-cs', JSON.stringify({ name: cs.name, room: cs.room, joined: cs.joined, team: cs.team, round: cs.round })); } catch (e) {} }
+function saveHost() { try { localStorage.setItem('sh-host', JSON.stringify({ room, S, ts: Date.now() })); } catch (e) {} }
+const memberList = i => Object.entries(P).filter(([, p]) => p && p.team === i).map(([id, p]) => ({ id, name: p.name || 'без имени', on: !!O[id] }));
+const onlineCount = () => Object.keys(P).filter(id => O[id]).length;
+const myTeam = () => { const p = P[uid]; return p && p.team < NT ? p.team : null; };
+function smallestTeam(skip) {
+  const c = Array(NT).fill(0);
+  Object.entries(P).forEach(([id, p]) => { if (id !== skip && p && p.team < NT) c[p.team]++; });
+  return c.indexOf(Math.min(...c));
+}
+const codesCount = (r, i) => ((codes[r] && codes[r][i]) || []).length;
+
+/* ---------- сеть ---------- */
+function loadScript(urls, check, cb) {
+  if (check()) return cb(true);
+  let i = 0;
+  const next = () => {
+    if (i >= urls.length) return cb(false);
+    const s = document.createElement('script'); s.src = urls[i++];
+    s.onload = () => cb(check()); s.onerror = next; document.head.appendChild(s);
+  };
+  next();
+}
+function netDisconnect() { netGen++; if (client) { try { client.end(false); } catch (e) {} client = null; } ctx.net = 'idle'; }
+function netConnect(role, onConnected, onMsg) {
+  netDisconnect(); const gen = netGen; ctx.net = 'wait'; scheduleRender();
+  loadScript(MQTT_LIBS, () => !!window.mqtt, ok => {
+    if (gen !== netGen) return;
+    if (!ok) { ctx.net = 'fail'; scheduleRender(); return; }
+    const tryBroker = i => {
+      if (gen !== netGen) return;
+      if (i >= BROKERS.length) { ctx.net = 'fail'; scheduleRender(); return; }
+      const opts = { clientId: 'sh-' + uid + '-' + Math.random().toString(16).slice(2, 6), clean: true, reconnectPeriod: 2500, connectTimeout: 6000, keepalive: 30 };
+      if (role === 'part') opts.will = { topic: T('o/' + uid), payload: JSON.stringify({ on: false }), retain: true, qos: 0 };
+      const c = window.mqtt.connect(BROKERS[i], opts);
+      let up = false;
+      const to = setTimeout(() => { if (!up && gen === netGen) { try { c.end(true); } catch (e) {} tryBroker(i + 1); } }, 7500);
+      c.on('connect', () => { if (gen !== netGen) { try { c.end(true); } catch (e) {} return; } up = true; clearTimeout(to); client = c; ctx.net = 'ok'; onConnected(); scheduleRender(); });
+      c.on('message', (topic, payload) => { if (gen === netGen) onMsg(topic, String(payload)); });
+      c.on('close', () => { if (up && gen === netGen) { ctx.net = 'wait'; scheduleRender(); } });
+      c.on('error', () => {});
+    };
+    tryBroker(0);
+  });
+}
+function pub(sub, obj, retain) {
+  if (!client) return;
+  try { client.publish(T(sub), obj == null ? '' : JSON.stringify(obj), { qos: 1, retain: retain !== false }); } catch (e) {}
+}
+const relTopic = topic => topic.slice((BASE + '/' + room + '/').length);
+function parseMsg(payload) { try { return payload ? JSON.parse(payload) : null; } catch (e) { return null; } }
+
+/* ---------- ведущий ---------- */
+function pubState() {
+  if (!client || !S) return;
+  pub('host', { gid: S.gid, phase: S.phase, round: S.round, n: S.n, dur: S.dur, deadline: S.deadline, history: S.history, ts: Date.now() });
+}
+function commit(patch) { S = Object.assign({}, S, patch); saveHost(); pubState(); scheduleRender(); }
+function hostConnect() {
+  netConnect('host', () => { client.subscribe([T('p/+'), T('o/+'), T('v/+')], { qos: 1 }); pubState(); }, (topic, payload) => {
+    const [k, id] = relTopic(topic).split('/'); const m = parseMsg(payload);
+    if (k === 'p') { if (m) P[id] = m; else delete P[id]; }
+    else if (k === 'o') { if (m) O[id] = !!m.on; else delete O[id]; }
+    else if (k === 'v') { if (m) V[id] = m; else delete V[id]; }
+    scheduleRender();
+  });
+}
+function hostInit() {
+  ctx.view = 'host';
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('sh-host') || 'null'); } catch (e) {}
+  if (saved && saved.room && saved.S && Date.now() - saved.ts < 12 * 3600e3) { room = saved.room; S = saved.S; ui.restored = true; ui.cfgDur = S.dur; }
+  else { room = newRoom(); S = newState(ui.cfgDur); ui.restored = false; }
+  P = {}; O = {}; V = {}; saveHost(); hostConnect(); lastKey = ''; render();
+}
+function hostNewRoom() {
+  // сначала очищаем сохранённые на сервере сообщения, потом переподключаемся
+  Object.keys(P).forEach(id => pub('p/' + id, null)); Object.keys(O).forEach(id => pub('o/' + id, null)); Object.keys(V).forEach(id => pub('v/' + id, null));
+  room = newRoom(); S = newState(S ? S.dur : ui.cfgDur); ui.restored = false; manual = {}; codes = {}; seenCodes = new Set();
+  P = {}; O = {}; V = {}; saveHost(); render();
+  setTimeout(() => { hostConnect(); render(); }, 900);
+}
+function hostSetDur(d) { ui.cfgDur = d; commit({ dur: d }); }
+function hostStart() {
+  Object.keys(P).forEach(id => { const p = P[id]; if (p && p.team >= NT) { P[id] = Object.assign({}, p, { team: smallestTeam(id) }); pub('p/' + id, P[id]); } });
+  manual = {}; codes = {}; seenCodes = new Set(); ui.ingestMsg = '';
+  commit({ gid: String(Date.now()), phase: 'decide', round: 1, deadline: Date.now() + S.dur * 1000, history: [] });
+}
+function hostResolve() {
+  const r = S.round, cur = stateNow();
+  const choices = [], counts = [], autos = [], res = [];
+  for (let i = 0; i < NT; i++) {
+    const m = manual[r] && manual[r][i];
+    const vs = Object.values(V).filter(v => v && v.gid === S.gid && v.round === r && v.team === i).sort((a, b) => (a.t || 0) - (b.t || 0)).concat((codes[r] && codes[r][i]) || []);
+    let a;
+    if (m) a = { opt: m, auto: false, counts: {}, voters: 0, manual: true };
+    else if (!vs.length && ui.autoBots) a = { opt: randomChoice(r, cur[i]), auto: false, counts: {}, voters: 0, bot: true };
+    else a = aggregate(vs);
+    const st = stepTeam(r, cur[i], a.opt, i);
+    choices.push(st.opt); counts.push(a.counts); autos.push(!!a.auto);
+    res.push({ opt: st.opt, forced: st.forced, condOn: st.condOn, condText: st.condText, delta: st.delta, ev: st.ev, before: st.before, after: st.after, auto: !!a.auto, counts: a.counts, voters: a.voters, manual: !!a.manual, bot: !!a.bot });
+  }
+  commit({ phase: 'reveal', history: S.history.concat([{ r, res }]) });
+}
+function hostNext() {
+  ui.ingestMsg = '';
+  if (S.round >= NR) { commit({ phase: 'final' }); return; }
+  commit({ phase: 'decide', round: S.round + 1, deadline: Date.now() + S.dur * 1000 });
+}
+function hostReset() {
+  ui.confirmReset = false; manual = {}; codes = {}; seenCodes = new Set(); ui.ingestMsg = '';
+  commit(newState(S.dur));
+}
+
+/* ---------- участник ---------- */
+function connectPlay() {
+  room = cs.room; S = null; P = {}; O = {}; ctx.hostSeen = false;
+  netConnect('part', () => {
+    client.subscribe([T('host'), T('p/+'), T('o/+')], { qos: 1 });
+    pub('o/' + uid, { on: true });
+    setTimeout(joinNow, 1300);
+  }, (topic, payload) => {
+    const [k, id] = relTopic(topic).split('/'); const m = parseMsg(payload);
+    if (k === 'host') { if (m) { S = m; ctx.hostSeen = true; } }
+    else if (k === 'p') { if (m) P[id] = m; else delete P[id]; }
+    else if (k === 'o') { if (m) O[id] = !!m.on; else delete O[id]; }
+    scheduleRender();
+  });
+  setTimeout(() => { if (!ctx.hostSeen) scheduleRender(); }, 9000);
+}
+function joinNow() {
+  if (!cs.joined || !client) return;
+  const cur = P[uid];
+  const team = cur ? cur.team : (cs.team != null && cs.team < NT ? cs.team : smallestTeam(uid));
+  if (!cur || cur.name !== cs.name) pub('p/' + uid, { name: cs.name, team });
+}
+function playInit() {
+  ctx.view = 'play';
+  const h = location.hash.replace('#', '').toUpperCase();
+  if (/^[A-Z0-9]{4}$/.test(h)) { if (cs.room !== h) cs.joined = false; cs.room = h; }
+  if (cs.joined && cs.room && cs.name) connectPlay();
+  lastKey = ''; render();
+}
+function joinPlay() {
+  const r = (cs.room || '').trim().toUpperCase(), nm = (cs.name || '').trim();
+  if (r.length !== 4) { ui.joinErr = 'Введите код комнаты из четырёх символов с экрана ведущего.'; render(); return; }
+  if (!nm) { ui.joinErr = 'Введите ваше имя.'; render(); return; }
+  if (cs.team != null && cs.team > NT - 1) cs.team = null;
+  if (cs.team == null) { ui.joinErr = 'Выберите вашу команду (страну).'; render(); return; }
+  ui.joinErr = ''; cs.room = r; cs.name = nm; cs.joined = true; saveCs(); connectPlay(); lastKey = ''; render();
+}
+function leavePlay() { netDisconnect(); cs.joined = false; saveCs(); S = null; P = {}; O = {}; lastKey = ''; render(); }
+function changeTeam(t) { if (!S || S.phase !== 'lobby' || !P[uid]) return; pub('p/' + uid, { name: cs.name, team: t }); }
+function sendVote() {
+  const t = myTeam(); if (t == null || !client || !S || !cs.pick) return;
+  pub('v/' + uid, { gid: S.gid, round: S.round, team: t, name: cs.name, opt: cs.pick, t: Date.now() });
+  ui.sent = true; paintSend();
+}
+function paintSend() {
+  const b = document.getElementById('sendBtn'); if (!b) return;
+  b.disabled = !cs.pick;
+  b.textContent = !cs.pick ? 'Выберите реформу' : ui.sent ? 'Выбор отправлен ✓ Можно изменить и отправить снова' : 'Отправить выбор команды';
+  b.classList.toggle('ghost', ui.sent);
+}
+function paintPick() {
+  document.querySelectorAll('.opt').forEach(el => el.classList.toggle('on', el.dataset.v === cs.pick));
+}
+window.addEventListener('pagehide', () => { if (ctx.view === 'play' && client) { try { pub('o/' + uid, { on: false }); } catch (e) {} } });
+
+/* ---------- отрисовка ---------- */
+function scheduleRender() { if (renderT) return; renderT = setTimeout(() => { renderT = null; render(); }, 40); }
+function render() {
+  const a = document.activeElement;
+  const typing = a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'checkbox'));
+  const key = [ctx.view, S && S.phase, S && S.round, S && S.gid, cs.team, cs.round, cs.joined, !!P[uid], ctx.net, ctx.hostSeen].join('|');
+  if (typing && key === lastKey) return;
+  if (ctx.view === 'play' && S && S.phase === 'decide' && P[uid] && key === lastKey) return;
+  lastKey = key;
+  document.body.classList.toggle('host', ctx.view === 'host');
+  let body;
+  if (ctx.view === 'host') body = hostView();
+  else if (ctx.view === 'play') body = playView();
+  else if (ctx.view === 'code') body = codeView();
+  else body = chooseView();
+  $app.innerHTML = header() + (ctx.view === 'host' ? ticker() : '') + body;
+  if (ctx.view === 'play' || ctx.view === 'code') { paintPick(); paintSend(); }
+  if (ctx.view === 'host' && S && S.phase === 'lobby') drawQr();
+  tick();
+}
+const hostLink = () => (window.top === window && /^https?:/.test(location.href)) ? location.href.split('#')[0] + '#' + room : '';
+function drawQr() {
+  const box = document.getElementById('qrbox'); const link = hostLink();
+  if (!box || !link) return;
+  const go = () => {
+    try {
+      const q = window.qrcode(0, 'M'); q.addData(link); q.make();
+      const n = q.getModuleCount(); let d = '';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
+      box.innerHTML = `<svg viewBox="0 0 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR-код для входа"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+    } catch (e) {}
+  };
+  loadScript(QR_LIBS, () => !!window.qrcode, ok => { if (ok) go(); });
+}
+function ticker() {
+  return '';
+  const done = S ? S.history : [];
+  const items = done.length ? done.map(h => `РАУНД ${h.r} · ${ROUNDS[h.r - 1].topic.toUpperCase()} · РЕФОРМА ВЫБРАНА · ИСТОРИЯ РАСКРЫТА`) : ['ЦЕНА ВЫХОДА ИЗ ТЕНИ · ЧЕТЫРЕ ГОСУДАРСТВА · ЧЕТЫРЕ РЕФОРМЫ · УЧИТЕСЬ НА ЧУЖИХ ОШИБКАХ'];
+  const line = esc(items.join('   ◆   ')) + '   ◆   ';
+  return `<div class="ticker" aria-hidden="true"><div class="track"><span>${line}</span><span>${line}</span></div></div>`;
+}
+function header() {
+  const role = ctx.view === 'host' ? 'Ведущий' : (ctx.view === 'play' || ctx.view === 'code') ? 'Участник' : '';
+  const roomPill = room && (ctx.view === 'host' || (ctx.view === 'play' && cs.joined)) ? `<span class="pill">комната <b class="num">${esc(room)}</b></span>` : '';
+  let net = '';
+  if (ctx.view === 'host' || (ctx.view === 'play' && cs.joined)) {
+    net = ctx.net === 'ok' ? `<span class="sync live">на связи${ctx.view === 'host' ? ` · в сети: ${onlineCount()}` : ''}</span>` : ctx.net === 'fail' ? '<span class="sync error">нет связи</span>' : '<span class="sync local">подключаемся…</span>';
+  }
+  let dots = '';
+  if (ctx.view === 'host' && S && S.phase !== 'lobby') {
+    dots = `<span class="dots">${Array.from({ length: NR }, (_, q) => q + 1).map(i => `<i class="${i < S.round || (i === S.round && S.phase !== 'decide') || S.phase === 'final' ? 'done' : i === S.round ? 'now' : ''}"></i>`).join('')}</span>`;
+  }
+  const pill = ctx.view === 'host' && S && (S.phase === 'decide' || S.phase === 'reveal') ? `<span class="pill">${stepLabel(S.round)}</span>` : ctx.view === 'host' && S && S.phase === 'final' ? '<span class="pill">Итоги</span>' : '';
+  return `<header class="top"><div class="brand"><span class="mark">◐</span>Цена выхода из тени</div>${role ? `<span class="pill">${role}</span>` : ''}${roomPill}${pill}${dots}<span class="grow"></span>${ctx.view === 'host' ? '<button class="btn ghost" style="min-height:34px;padding:4px 12px" data-act="new-game">Новая игра</button>' : ''}${net}</header>`;
+}
+const stepHead = (n, t) => `<div class="step"><span class="sn">${n}</span><h2>${t}</h2></div>`;
+
+/* показатели команды */
+function indPanel(s, before, compact) {
+  return `<div class="inds ${compact ? 'compact' : ''}">${IND.map(k => {
+    const dv = before ? s[k] - before[k] : 0;
+    return `<div class="ind"><small>${esc(IND_INFO[k].name)}</small><b class="num">${nf(s[k], Number.isInteger(s[k]) ? 0 : 1)}<i>${k === 'B' ? '' : (IND_INFO[k].unit === '%' || IND_INFO[k].unit === '% ВВП') ? '%' : ''}</i></b>${before ? `<span class="num ${goodCls(k, dv)}">${dv ? sg(dv) : '·'}</span>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+function deltaLine(d) {
+  return IND.filter(k => d[k]).map(k => `<span class="dl ${goodCls(k, d[k])}">${esc(IND_INFO[k].name)} ${sg(d[k])}</span>`).join('') || '<span class="tiny">без изменений</span>';
+}
+function indexOf(i) { return computeIndex(stateNow()[i]); }
+function leaderboard(highlight) {
+  const st = stateNow();
+  const rows = st.map((s, i) => [computeIndex(s), i]).sort((a, b) => b[0].total - a[0].total);
+  return `<div class="lb">${rows.map(([c, i], p) => `<div class="r ${i === highlight ? 'me' : ''}"><span class="pos">${p + 1}</span>${tname(i)}<span class="num"><b>${nf(c.total)}</b></span><span class="num ${c.pen.length ? 'bad' : ''}">${c.pen.length ? 'штраф ' + c.pen.reduce((a, b) => a + b.v, 0) : ''}</span></div>`).join('')}</div>`;
+}
+
+/* ===== стартовый экран ===== */
+function chooseView() {
+  return `<div class="wrap">
+    <div class="hero"><div class="eyebrow">Мировые финансы · командная игра · около 30 минут</div><h1>Цена выхода из тени</h1>
+    <p>Команды управляют вымышленными государствами и выбирают реформы против теневой экономики. После каждого решения раскрывается, как с этой проблемой справилась реальная страна.</p></div>
+    <div class="grid g2">
+      <div class="card choice"><h2>Я ведущий</h2><p class="muted" style="margin:0">Создаю комнату, показываю экран всей группе, веду раунды и разбираю результаты. Открывайте на компьютере, подключённом к проектору.</p><button class="btn big" data-act="choose" data-v="host">Создать комнату</button></div>
+      <div class="card choice"><h2>Я участник</h2><p class="muted" style="margin:0">Захожу в комнату по коду с экрана ведущего и играю с телефона вместе с командой.</p><button class="btn big ghost" data-act="choose" data-v="play">Войти в комнату</button></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Как проходит игра</h3><ol class="howto">
+      <li><div><b>Четыре команды</b> — четыре государства с одинаковым стартом: тень 30% ВВП, бюджет 50, доверие 70%.</div></li>
+      <li><div><b>Четыре темы, по два кейса в каждой:</b> коррупция, нелегальная занятость, нелегальный рынок органов, отмывание денег. Всего восемь решений.</div></li>
+      <li><div><b>В каждом кейсе</b> команда выбирает одну реформу из четырёх. Реформы стоят денег, а решения других команд скрыты до конца раунда.</div></li>
+      <li><div><b>Последствия накапливаются.</b> После второй и третьей тем случаются протесты и мировой кризис. Побеждает команда с лучшим итоговым индексом.</div></li></ol></div>
+  </div>`;
+}
+
+/* ===== общие карточки ===== */
+function roundCard(r) {
+  const R = ROUNDS[r - 1];
+  return `<div class="card"><div class="eyebrow">Раунд ${R.g} из 4 · кейс ${R.k} из 2 · ${esc(R.topic)}</div><h2 style="margin-top:8px">${esc(R.title)}</h2><p style="margin:0">${esc(R.situation)}</p></div>`;
+}
+function caseCard(r, compact) {
+  const R = ROUNDS[r - 1], c = R.case, ro = optFor(r, R.real);
+  const rk = R.options.findIndex(o => o.id === R.real);
+  return `<div class="card casecard"><div class="eyebrow">Реальная история · не модель</div><h2 style="margin-top:8px">${esc(c.country)}: ${esc(c.title)}</h2>
+    <div class="row" style="margin-bottom:10px"><span class="badge">${esc(c.year)}</span><span class="badge real">В реальности выбрали: ${LET[rk]}</span></div>
+    <p class="tiny" style="margin:0 0 10px"><b>${LET[rk]}.</b> ${esc(ro.title)}</p>
+    ${compact ? `<details><summary><b>Проблема</b></summary><p>${esc(c.problem)}</p></details>` : `<p><b>Проблема.</b> ${esc(c.problem)}</p>`}
+    <p style="margin:8px 0 4px"><b>Что сделало государство</b></p><ul class="facts" style="margin-top:4px">${c.action.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <div class="note" style="margin-top:10px"><b>Результат.</b> ${esc(c.result)}</div>
+    <div class="note" style="margin-top:8px;border-color:var(--warn)"><b>Обратная сторона.</b> ${esc(c.downside)}</div>
+    <p class="tiny" style="margin:8px 0 0">Источник: ${esc(c.source)}. Цифры в игре условные: это учебная модель, а не прогноз для реальной страны.</p></div>`;
+}
+function eventCard(res) {
+  const ev = res.map(x => x.ev).find(Boolean); if (!ev) return '';
+  return `<div class="card eventcard"><div class="eyebrow">Событие после раунда</div><h2 style="margin-top:8px">${esc(EVENTS[ev.id].title)}</h2>
+    <div class="grid g2" style="gap:10px;margin-top:10px">${res.map((x, i) => x.ev ? `<div class="team-card" style="--c:var(--t${i})">${tname(i)}<p style="margin:8px 0 6px">${esc(x.ev.text)}${x.ev.extra ? ' ' + esc(x.ev.extra) : ''}</p><div class="dls">${deltaLine(x.ev.d)}</div></div>` : '').join('')}</div></div>`;
+}
+function resultCards(h) {
+  return `<div class="grid g2">${h.res.map((x, i) => {
+    const o = optFor(h.r, x.opt);
+    return `<div class="team-card" style="--c:var(--t${i})"><div class="tc-head">${tname(i)}<span class="badge">${x.auto ? 'бездействие: выбора не было' : x.forced ? 'не хватило денег' : 'расход ' + o.cost}</span></div>
+      <div style="margin:8px 0 4px"><b>${LET[ROUNDS[h.r - 1].options.findIndex(z => z.id === x.opt)] || ''}. ${esc(o.title)}</b>${x.opt === ROUNDS[h.r - 1].real ? ' <span class="badge real">как в реальности</span>' : ''}</div>
+      <div class="dls">${deltaLine(sumD(x.delta, null))}</div>
+      ${x.condOn ? `<p class="tiny warn" style="margin:6px 0 0">Сработало условие: ${esc(x.condText)}.</p>` : ''}
+      ${x.ev ? `<p class="tiny" style="margin:6px 0 0">Событие «${esc(EVENTS[x.ev.id].title)}»: ${esc(x.ev.text)}</p>` : ''}
+      ${indPanel(x.after, x.before, true)}</div>`;
+  }).join('')}</div>`;
+}
+
+/* ===== ведущий ===== */
+function hostView() {
+  if (S.phase === 'lobby') return hostLobby();
+  if (S.phase === 'decide') return hostDecide();
+  if (S.phase === 'reveal') return hostReveal();
+  return hostFinal();
+}
+const netBanner = () => ctx.net === 'fail' ? '<div class="bnr" style="margin-bottom:16px"><b>Нет связи с сервером игры.</b> Проверьте интернет и обновите страницу. Если связь не появится, играйте в запасном режиме: участники отправляют выбор кодом, а вы вставляете коды в поле «Если у кого-то нет связи».</div>' : '';
+function hostLobby() {
+  const link = hostLink();
+  const teams = TEAMS.map((t, i) => {
+    const m = memberList(i);
+    return `<div class="team-card" style="--c:var(--t${i})"><div class="tc-head">${tname(i)}<span class="badge">${m.length}</span></div><div class="mems">${m.length ? m.map(x => `<span class="mem ${x.on ? 'on' : ''}"><i class="st"></i>${esc(x.name)}</span>`).join('') : '<span class="tiny">пока никого</span>'}</div></div>`;
+  }).join('');
+  const total = Object.keys(P).length;
+  return `<div class="wrap"><div class="spacer"></div>${netBanner()}
+    ${ui.restored ? '<div class="note" style="margin-bottom:16px">Игра восстановлена после обновления страницы. <button class="btn ghost" style="min-height:34px;padding:4px 12px;margin-left:8px" data-act="new-room">Создать новую комнату</button></div>' : ''}
+    <div class="grid g2">
+      <div class="card"><div class="eyebrow">Код комнаты</div><div class="roomcode">${esc(room)}</div>
+        <ol class="howto" style="margin-top:16px">
+          <li><div>Участники открывают на телефоне ${link ? `<b class="num" style="word-break:break-all">${esc(link)}</b>` : 'страницу игры (адрес в адресной строке браузера)'}.</div></li>
+          <li><div>Нажимают «Я участник», вводят код <b class="num">${esc(room)}</b>, имя и выбирают страну.</div></li>
+          <li><div>Вы видите всех справа. Когда все зашли, нажмите «Начать игру».</div></li></ol>
+        <div id="qrbox" class="qr" ${link ? '' : 'hidden'}></div></div>
+      <div class="grid" style="align-content:start">
+        <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Кто зашёл</h3><span class="bigstat">${onlineCount()} <span class="tiny">в сети из ${total}</span></span></div>
+          <div class="grid g2" style="margin-top:12px">${teams}</div>
+          ${total ? '' : '<p class="muted pulse" style="margin:12px 0 0">Ждём участников…</p>'}</div>
+        <div class="card"><h3>Настройки</h3>
+          <div><div class="tiny">Время на выбор реформы</div><div class="seg">${[30, 45, 60, 90].map(d => `<button data-act="cfg-dur" data-v="${d}" class="${S.dur === d ? 'on' : ''}">${d} с</button>`).join('')}</div></div>
+          <label class="check" style="margin-top:14px"><input type="checkbox" data-act="autobots" ${ui.autoBots ? 'checked' : ''}><span><b>Репетиция с ботами</b><br><span class="tiny">Команды без выбора ходят случайно. Для пробного запуска.</span></span></label>
+          <div style="margin-top:16px"><button class="btn big" data-act="start" style="width:100%">Начать игру</button></div></div>
+      </div></div></div>`;
+}
+function hostDecide() {
+  const r = S.round, cur = stateNow();
+  const cards = TEAMS.map((t, i) => {
+    const mem = memberList(i);
+    const subIds = mem.filter(x => { const v = V[x.id]; return v && v.gid === S.gid && v.round === r && v.team === i; }).map(x => x.id);
+    const cc = codesCount(r, i), man = manual[r] && manual[r][i];
+    const got = subIds.length + cc;
+    const pct = man ? 100 : mem.length ? Math.min(100, got / mem.length * 100) : (got ? 100 : 0);
+    const status = man ? '<span class="ok">вручную</span>' : `<span class="num">${got} / ${mem.length || '–'}</span>`;
+    const chips = mem.map(x => { const d = subIds.includes(x.id); return `<span class="mem ${x.on ? 'on' : ''} ${d ? 'done' : ''}"><i class="st"></i>${esc(x.name)}${d ? ' ✓' : ''}</span>`; }).join('') || '<span class="tiny">в команде никого нет</span>';
+    return `<div class="team-card" style="--c:var(--t${i})"><div class="tc-head">${tname(i)}${status}</div><div class="prog" style="--c:var(--t${i});--w:${pct}%"><i></i></div><div class="mems">${chips}</div></div>`;
+  }).join('');
+  const R = ROUNDS[r - 1];
+  const optsList = `<div class="grid g2" style="gap:10px">${R.options.map(o => `<div class="note"><b>${LET[R.options.indexOf(o)]}. ${esc(o.title)}</b> <span class="badge">цена ${o.cost}</span>${o.cond ? `<div class="tiny warn" style="margin-top:4px">Условие: ${esc(o.cond.text)}.</div>` : ''}</div>`).join('')}</div>`;
+  const manualRows = TEAMS.map((t, i) => {
+    const m = manual[r] && manual[r][i];
+    return `<div class="note" style="margin-top:8px"><div class="row" style="justify-content:space-between">${tname(i)}<span class="tiny">бюджет ${nf(cur[i].B, 0)}</span></div>
+      <div class="row" style="margin-top:8px"><div class="seg">${R.options.map((o, k) => `<button data-act="m-opt" data-t="${i}" data-v="${o.id}" class="${m === o.id ? 'on' : ''}" ${o.cost > cur[i].B ? 'disabled' : ''}>${LET[k]}</button>`).join('')}<button data-act="m-opt" data-t="${i}" data-v="n" class="${m === 'n' ? 'on' : ''}">нет</button></div></div></div>`;
+  }).join('');
+  return `<div class="wrap"><div class="spacer"></div>${netBanner()}
+    <div class="grid g2">
+      <div class="grid" style="align-content:start">
+        <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">Сейчас идёт</div><div class="roundbig">${stepLabel(r)}</div></div>
+          <div style="text-align:right"><div class="eyebrow">Осталось</div><div class="timer" id="timer">--:--</div></div></div>
+          <div class="row" style="margin-top:10px"><button class="btn ghost" data-act="extend">+30 секунд</button></div></div>
+        ${roundCard(r)}
+        <div class="card"><h3>Варианты реформ</h3>${optsList}</div>
+      </div>
+      <div class="grid" style="align-content:start">
+        <div class="card"><h3>Состояние государств</h3><div class="grid" style="gap:10px">${cur.map((s, i) => `<div class="team-card" style="--c:var(--t${i})">${tname(i)}${indPanel(s, null, true)}</div>`).join('')}</div></div>
+        <div class="card"><h3>Кто уже выбрал (выбор скрыт)</h3><div class="grid g2" style="gap:12px">${cards}</div>
+          <button class="btn big" data-act="resolve" style="width:100%;margin-top:14px">Показать последствия и реальную историю</button>
+          <p class="tiny" style="margin:8px 0 0">Нажмите, когда все отправили выбор или время вышло. Команда без выбора получает «бездействие».</p></div>
+        <div class="card"><details id="manualBox" ${ui.manualOpen ? 'open' : ''}><summary><b>Если у кого-то нет связи</b></summary>
+          <p class="tiny">Вставьте коды выбора из чата. Или нажмите букву варианта для команды вручную (А, Б, В, Г — по порядку в списке).</p>
+          <textarea id="codeIn" placeholder="Вставьте сообщения из чата"></textarea>
+          <div class="row" style="margin-top:8px"><button class="btn" data-act="ingest">Принять коды</button><span class="tiny">${esc(ui.ingestMsg)}</span></div>${manualRows}</details></div>
+      </div>
+    </div></div>`;
+}
+function hostReveal() {
+  const r = S.round, h = S.history[r - 1];
+  if (!h) return '<div class="wrap"><p class="muted">Считаем…</p></div>';
+  return `<div class="wrap"><div class="spacer"></div>
+    <div class="grid g2">
+      <div class="grid" style="align-content:start">
+        <div class="card"><div class="eyebrow">${stepLabel(r)} · модель</div><h2 style="margin:8px 0 10px">Что выбрали государства</h2>${resultCards(h)}</div>
+        ${eventCard(h.res)}
+      </div>
+      <div class="grid" style="align-content:start">
+        ${caseCard(r)}
+        <div class="card"><h3>Индекс после шага ${r} из ${NR}</h3>${leaderboard()}</div>
+        <div class="row"><button class="btn big" data-act="next">${r >= NR ? 'Показать итоги' : 'Следующий раунд'}</button></div>
+      </div>
+    </div></div>`;
+}
+function awardNames() { return { clean: ['Чистый выход из тени', 'сильнее всех сократили тень'], trust: ['Народное доверие', 'самое высокое доверие к власти'], budget: ['Бюджетная дисциплина', 'самый большой бюджет'], honest: ['Честное государство', 'сильнее всех снизили коррупцию'] }; }
+function awardCards() {
+  const a = computeAwards(stateNow()), nm = awardNames();
+  return Object.keys(nm).map(k => `<div class="team-card" style="--c:var(--t${a[k]})"><div class="eyebrow">${nm[k][0]}</div><div style="margin:6px 0">${tname(a[k])}</div><div class="tiny">${nm[k][1]}</div></div>`).join('');
+}
+function hostFinal() {
+  const st = stateNow();
+  const idx = st.map(computeIndex);
+  const order = idx.map((c, i) => [c.total, i]).sort((a, b) => b[0] - a[0]);
+  const win = order[0][1];
+  const rows = TEAMS.map((t, i) => `<tr><td>${tname(i)}</td>${IND.map(k => `<td class="num">${nf(st[i][k], 0)}</td>`).join('')}<td class="num">${nf(idx[i].raw)}</td><td class="num ${idx[i].pen.length ? 'bad' : ''}">${idx[i].pen.length ? idx[i].pen.map(p => p.v).join(' ') : '0'}</td><td class="num"><b>${nf(idx[i].total)}</b></td></tr>`).join('');
+  const log = TEAMS.map((t, i) => `<tr><td>${tname(i)}</td>${S.history.map(h => { const R = ROUNDS[h.r - 1], x = h.res[i]; const k = R.options.findIndex(o => o.id === x.opt); return `<td class="${x.opt === R.real ? 'good' : ''}">${x.auto ? '—' : LET[k] || '—'}${x.opt === R.real ? ' ✓' : ''}</td>`; }).join('')}<td class="num"><b>${S.history.filter(h => h.res[i].opt === ROUNDS[h.r - 1].real).length} из ${NR}</b></td></tr>`).join('');
+  return `<div class="wrap"><div class="hero"><div class="eyebrow">Итоги игры</div><h1>Победитель: ${esc(TEAMS[win].name)}</h1>
+    <p>Итоговый индекс ${nf(idx[win].total)}. Он собран из тени, бюджета, доверия, инвестиций, коррупции и безработицы, со штрафами за провалы.</p></div>
+    <div class="grid g2"><div class="card"><h3>Итоговый рейтинг</h3>${leaderboard()}</div>
+      <div class="card"><h3>Номинации</h3><div class="grid g2" style="gap:10px">${awardCards()}</div></div></div>
+    <div class="card" style="margin-top:16px"><h3>Итоговые показатели</h3><div class="scroll"><table><tr><th>Команда</th>${IND.map(k => `<th>${esc(IND_INFO[k].name)}</th>`).join('')}<th>Индекс</th><th>Штрафы</th><th>Итого</th></tr>${rows}</table></div>
+      <p class="tiny">Старт у всех: тень ${START.S}, бюджет ${START.B}, доверие ${START.T}, безработица ${START.U}, инвестиции ${START.I}, коррупция ${START.C}.</p></div>
+    <div class="card" style="margin-top:16px"><h3>Что выбирали команды (галочка: так поступила реальная страна)</h3><div class="scroll"><table><tr><th>Команда</th>${S.history.map(h => `<th title="${esc(ROUNDS[h.r - 1].case.country)}">${ROUNDS[h.r - 1].g}.${ROUNDS[h.r - 1].k}<br><span class="tiny">${esc(ROUNDS[h.r - 1].case.country.split(' ')[0])}</span></th>`).join('')}<th>Как в реальности</th></tr>${log}</table></div></div>
+    <div class="card" style="margin-top:16px"><h3>Вопросы для обсуждения</h3><ol class="howto">
+      <li><div>Какая реформа оказалась самой дорогой по деньгам, но самой выгодной в итоге? Почему расходы окупались не сразу?</div></li>
+      <li><div>Почему одна и та же реформа в разных государствах дала разный результат? Что решало доверие и коррупция?</div></li>
+      <li><div>Что помогло пережить протесты и мировой кризис: запас бюджета, доверие, меньшая тень?</div></li>
+      <li><div>Какие из реальных историй вам показались самыми убедительными и почему?</div></li></ol></div>
+    <div class="row" style="margin-top:16px">${ui.confirmReset ? '<span class="muted">Сбросить игру и вернуться в лобби?</span><button class="btn" data-act="reset-yes">Да, сбросить</button><button class="btn ghost" data-act="reset-no">Отмена</button>' : '<button class="btn ghost" data-act="reset">Начать заново</button>'}</div></div>`;
+}
+
+/* ===== участник ===== */
+function optCards(r, s) {
+  const R = ROUNDS[r - 1];
+  return `<div class="grid" style="gap:10px">${R.options.map((o, k) => {
+    const dis = o.cost > s.B;
+    return `<button type="button" class="opt" data-act="pick" data-v="${o.id}" ${dis ? 'disabled' : ''}><span class="ol">${LET[k]}</span><span class="ob"><b>${esc(o.title)}</b><span class="chips"><span class="badge">цена ${o.cost}${dis ? ' · не хватает бюджета' : ''}</span></span>${o.cond ? `<span class="tiny warn" style="display:block;margin-top:4px">Осторожно: ${esc(o.cond.text)}.</span>` : ''}</span></button>`;
+  }).join('')}</div>`;
+}
+function playView() {
+  if (!cs.joined) return joinView();
+  if (ctx.net === 'fail') return `<div class="wrap pw"><div class="hero"><h1>Нет связи</h1><p>Не получилось подключиться к серверу игры. Проверьте интернет и попробуйте ещё раз.</p></div>
+    <div class="grid" style="gap:10px"><button class="btn big" data-act="p-retry">Попробовать снова</button><button class="btn ghost" data-act="p-code">Отправить выбор кодом (запасной режим)</button><button class="btn ghost" data-act="p-leave">Изменить код комнаты</button></div></div>`;
+  const t = myTeam();
+  if (!P[uid]) return `<div class="wrap pw"><div class="hero"><div class="eyebrow">Комната ${esc(cs.room)}</div><h1 class="pulse">Подключаемся…</h1><p>Входим в комнату и выбираем вам команду.</p></div></div>`;
+  if (!S) return `<div class="wrap pw"><div class="hero"><div class="eyebrow">Вы вошли как ${esc(cs.name)}</div><h1 class="pulse">Ждём ведущего</h1><p>${ctx.hostSeen ? '' : 'Если ведущий уже создал комнату, а этот экран не меняется больше десяти секунд, проверьте код комнаты.'}</p></div>
+    <button class="btn ghost" data-act="p-leave">Изменить код комнаты или имя</button></div>`;
+  if (t == null) return `<div class="wrap pw"><div class="hero"><h1 class="pulse">Подбираем команду…</h1></div></div>`;
+  if (S.phase === 'lobby') return playLobby(t);
+  if (S.phase === 'decide') return playDecide(t);
+  if (S.phase === 'reveal') return playerReveal(t);
+  return playerFinal(t);
+}
+function joinView() {
+  return `<div class="wrap pw"><div class="hero"><div class="eyebrow">Участник</div><h1>Вход в игру</h1><p>Код комнаты показан на экране ведущего.</p></div>
+    <div class="card">
+      <label for="roomInput"><b>Код комнаты</b></label>
+      <input type="text" id="roomInput" class="num" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(cs.room)}" placeholder="например, SHDW" style="font-size:1.6rem;letter-spacing:.2em;text-transform:uppercase;margin:6px 0 16px">
+      <label for="nameInput"><b>Ваше имя</b></label><p class="tiny" style="margin:2px 0 6px">Его увидят ведущий и ваша команда.</p>
+      <input type="text" id="nameInput" maxlength="24" autocomplete="off" value="${esc(cs.name)}" placeholder="Например, Анна">
+      <div style="margin-top:16px"><b>Ваше государство</b><p class="tiny" style="margin:2px 0 8px">Договоритесь в группе, кто за какое государство играет. Команду можно сменить, пока ведущий не начал игру.</p>
+      <div class="grid" style="gap:8px">${TEAMS.map((tm, i) => `<button type="button" class="btn ghost" style="justify-content:flex-start;min-height:48px;border-left:6px solid var(--t${i});${cs.team === i ? 'background:var(--panel2);font-weight:700;' : ''}" data-act="j-team" data-v="${i}">${cs.team === i ? '✓ ' : ''}${esc(tm.name)}</button>`).join('')}</div></div>
+      ${ui.joinErr ? `<p class="bad" style="margin:12px 0 0">${esc(ui.joinErr)}</p>` : ''}
+      <button class="btn big" style="width:100%;margin-top:18px" data-act="p-join">Войти</button></div>
+    <p class="tiny center" style="margin-top:14px">Нет связи? <a href="#" data-act="p-code" style="color:inherit">Запасной режим: выбор кодом</a></p></div>`;
+}
+function playLobby(t) {
+  const btns = TEAMS.map((tm, i) => `<button class="btn ghost" style="justify-content:space-between;min-height:52px;border-left:6px solid var(--t${i});${i === t ? 'background:var(--panel2);' : ''}" data-act="p-team" data-v="${i}"><span>${esc(tm.name)}${i === t ? ' ✓' : ''}</span><span class="badge">${memberList(i).length}</span></button>`).join('');
+  const mem = memberList(t);
+  return `<div class="wrap pw"><div class="hero"><div class="eyebrow">Вы в игре, ${esc(cs.name)}</div><h1>Государство: ${esc(TEAMS[t].name)}</h1><p class="pulse">Ждём, пока ведущий начнёт игру.</p></div>
+    <div class="pteam" style="--c:var(--t${t})"><b>Ваша команда</b><div class="mems">${mem.map(x => `<span class="mem ${x.on ? 'on' : ''}"><i class="st"></i>${esc(x.name)}${x.id === uid ? ' (вы)' : ''}</span>`).join('')}</div></div>
+    <div class="card" style="margin-top:16px"><h3>Сменить государство</h3><p class="tiny" style="margin-top:0">Распределитесь ровнее: сколько человек в каждой команде указано справа.</p><div class="grid" style="gap:8px">${btns}</div></div></div>`;
+}
+function resetPickFor(key) { if (ui.pickKey !== key) { ui.pickKey = key; cs.pick = null; ui.sent = false; } }
+function playDecide(t) {
+  const r = S.round; resetPickFor(S.gid + ':' + r);
+  const s = stateNow()[t];
+  return `<div class="wrap pw"><div class="spacer"></div>
+    <div class="pteam row" style="--c:var(--t${t});justify-content:space-between;flex-wrap:nowrap"><div><div class="tname" style="font-size:1.2rem">${esc(TEAMS[t].name)}</div><div class="tiny">${stepLabel(r)}</div></div><div class="timer" id="timer" style="font-size:2.2rem">--:--</div></div>
+    <div class="card" style="margin-top:12px"><h3>Состояние государства</h3>${indPanel(s, null)}</div>
+    <div style="margin-top:12px">${roundCard(r)}</div>
+    ${stepHead(1, 'Выберите реформу')}
+    ${optCards(r, s)}
+    <p class="tiny" style="margin-top:10px">Решения других команд вы не увидите до конца раунда. Если в команде несколько человек, побеждает вариант, за который проголосовало больше.</p>
+    <div class="stickybtn"><button class="btn big" style="width:100%" id="sendBtn" data-act="p-send">Выберите реформу</button></div></div>`;
+}
+function playerReveal(t) {
+  const r = S.round, h = S.history[r - 1];
+  if (!h) return '<div class="wrap pw"><p class="muted">Считаем…</p></div>';
+  const x = h.res[t], o = optFor(r, x.opt);
+  return `<div class="wrap pw"><div class="spacer"></div>
+    <div class="card"><div class="eyebrow">${stepLabel(r)} · ${esc(TEAMS[t].name)}</div><h2 style="margin-top:6px;font-size:1.2rem">${x.auto ? 'Выбора не было: бездействие' : esc(o.title)}</h2>${x.opt === ROUNDS[r - 1].real ? '<p class="badge real">как в реальности</p>' : ''}
+      ${x.forced ? '<p class="tiny">Не хватило бюджета на выбранную реформу.</p>' : ''}
+      <div class="dls">${deltaLine(x.delta)}</div>
+      ${x.condOn ? `<p class="tiny warn" style="margin:8px 0 0">Сработало условие: ${esc(x.condText)}.</p>` : ''}
+      ${x.ev ? `<div class="note" style="margin-top:10px"><b>${esc(EVENTS[x.ev.id].title)}.</b> ${esc(x.ev.text)} ${x.ev.extra ? esc(x.ev.extra) : ''}<div class="dls" style="margin-top:6px">${deltaLine(x.ev.d)}</div></div>` : ''}
+      <div style="margin-top:12px">${indPanel(x.after, x.before)}</div></div>
+    <div style="margin-top:12px">${caseCard(r, true)}</div>
+    <div class="card" style="margin-top:12px"><h3>Индекс сейчас</h3>${leaderboard(t)}</div>
+    <p class="tiny center" style="margin-top:12px">Смотрите на экран ведущего. Дальше ждём следующий раунд.</p></div>`;
+}
+function playerFinal(t) {
+  const st = stateNow(), idx = st.map(computeIndex);
+  const order = idx.map((c, i) => [c.total, i]).sort((a, b) => b[0] - a[0]);
+  const rank = order.findIndex(z => z[1] === t) + 1;
+  const a = computeAwards(st), nm = awardNames();
+  const aw = Object.keys(nm).filter(k => a[k] === t).map(k => nm[k][0]);
+  return `<div class="wrap pw"><div class="hero"><div class="eyebrow">Игра окончена</div><h1>${rank} место</h1><p>${esc(TEAMS[t].name)}, итоговый индекс ${nf(idx[t].total)}.</p></div>
+    ${aw.length ? `<div class="note" style="margin-bottom:12px">${aw.map(x => `<span class="badge">${esc(x)}</span>`).join(' ')}</div>` : ''}
+    <div class="card"><h3>Ваши итоговые показатели</h3>${indPanel(st[t], null)}
+      ${idx[t].pen.length ? `<p class="bad" style="margin:10px 0 0">Штрафы: ${idx[t].pen.map(p => esc(p.text) + ' (' + p.v + ')').join(', ')}.</p>` : ''}</div>
+    <div class="card" style="margin-top:12px"><h3>Рейтинг</h3>${leaderboard(t)}</div></div>`;
+}
+
+/* ===== запасной режим: выбор кодом ===== */
+function makeCode() {
+  const clean = (s, n) => String(s || '').replace(/[~\r\n]+/g, ' ').trim().slice(0, n);
+  return `SH1~${cs.round}~${cs.team}~${cs.pick}~${clean(cs.name, 24)}`;
+}
+function codeView() {
+  const t = cs.team, r = cs.round;
+  const teamBtns = TEAMS.map((tm, i) => `<button class="btn ghost" style="justify-content:flex-start;min-height:52px;border-left:6px solid var(--t${i});${i === t ? 'background:var(--panel2);' : ''}" data-act="c-team" data-v="${i}">${esc(tm.name)}${i === t ? ' ✓' : ''}</button>`).join('');
+  if (t == null) {
+    return `<div class="wrap pw"><div class="hero"><div class="eyebrow">Участник</div><h1>Запасной режим</h1><p>Выбор команды отправляется ведущему коротким кодом.</p></div>
+      ${stepHead(1, 'Кто вы')}
+      <div class="card"><label for="nameInput"><b>Ваше имя</b></label>
+        <input type="text" id="nameInput" maxlength="24" autocomplete="off" value="${esc(cs.name)}" placeholder="Например, Анна">
+        <p style="margin:16px 0 8px"><b>Выберите государство.</b></p><div class="grid" style="gap:8px">${teamBtns}</div></div></div>`;
+  }
+  const roundSeg = `<div class="seg">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<button data-act="c-round" data-v="${n}" class="${n === r ? 'on' : ''}" style="min-width:44px;min-height:48px;font-size:1.05rem">${n}</button>`).join('')}</div>`;
+  return `<div class="wrap pw">
+    <div class="minibar row" style="justify-content:space-between"><div class="tname" style="font-size:1.1rem">${chip(t)}${esc(TEAMS[t].name)} · раунд ${r}</div><button class="btn ghost" style="min-height:36px;padding:4px 12px" data-act="c-team" data-v="-1">Сменить</button></div>
+    ${stepHead(2, 'Выберите раунд')}<div class="card"><p style="margin:0 0 10px">Номер раунда называет ведущий.</p>${roundSeg}</div>
+    ${roundCard(r)}${stepHead(3, 'Выберите реформу')}${optCardsPlain(r)}
+    ${stepHead(4, 'Отправьте код ведущему')}
+    <div class="card"><p style="margin:0">Получите код и отправьте его в общий чат группы.</p>
+      <div id="codeOut" ${cs.code ? '' : 'hidden'} style="margin-top:14px"><textarea readonly id="codeText" class="bigcode" rows="3" data-act="c-sel">${esc(cs.code)}</textarea>
+        <div class="row" style="margin-top:10px"><button class="btn big" data-act="c-copy">Скопировать код</button><span class="tiny" id="copyMsg"></span></div></div></div>
+    <div class="stickybtn"><button class="btn big" style="width:100%" id="codeBtn" data-act="c-make">Получить код выбора</button></div></div>`;
+}
+function optCardsPlain(r) {
+  return `<div class="grid" style="gap:10px">${ROUNDS[r - 1].options.map((o, k) => `<button type="button" class="opt" data-act="pick-c" data-v="${o.id}"><span class="ol">${LET[k]}</span><span class="ob"><b>${esc(o.title)}</b><span class="chips"><span class="badge">цена ${o.cost}</span></span></span></button>`).join('')}</div>`;
+}
+
+/* ---------- таймер ---------- */
+function tick() {
+  const el = document.getElementById('timer');
+  if (!el || !S || S.phase !== 'decide') return;
+  const rem = Math.ceil((S.deadline - Date.now()) / 1000);
+  el.textContent = mmss(rem);
+  el.classList.toggle('low', rem <= 15);
+}
+setInterval(tick, 500);
+
+function hostIngest() {
+  const ta = document.getElementById('codeIn');
+  const text = ta ? ta.value : '';
+  const re = /SH1~([1-8])~([0-3])~([abcdn])~([^~\r\n]*)/g;
+  let m, ok = 0, other = 0, dup = 0;
+  while ((m = re.exec(text))) {
+    if (seenCodes.has(m[0])) { dup++; continue; }
+    const r = Number(m[1]), tm = Number(m[2]);
+    if (r !== S.round) { other++; continue; }
+    seenCodes.add(m[0]);
+    codes[r] = codes[r] || {}; codes[r][tm] = codes[r][tm] || [];
+    codes[r][tm].push({ opt: m[3], team: tm, name: m[4].trim() || 'без имени', t: Date.now() });
+    ok++;
+  }
+  ui.ingestMsg = ok || other || dup ? `Принято кодов: ${ok}.` + (other ? ` Не этого раунда: ${other}.` : '') + (dup ? ` Повторов: ${dup}.` : '') : 'Кодов не нашлось. Скопируйте сообщения из чата целиком.';
+  render();
+}
+
+/* ---------- события ---------- */
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act, v = el.dataset.v, t = el.dataset.t != null ? Number(el.dataset.t) : null;
+  if (el.tagName === 'INPUT' && el.type === 'checkbox') return;
+  if (el.tagName === 'A') ev.preventDefault();
+  switch (act) {
+    case 'choose': if (v === 'host') hostInit(); else playInit(); window.scrollTo(0, 0); break;
+    case 'new-room': hostNewRoom(); break;
+    case 'new-game': if (confirm('Начать новую игру? Текущая партия и список участников будут сброшены. Код комнаты и QR останутся прежними.')) { hostNewRoom(); window.scrollTo(0, 0); } break;
+    case 'cfg-dur': hostSetDur(Number(v)); break;
+    case 'start': hostStart(); window.scrollTo(0, 0); break;
+    case 'extend': commit({ deadline: Math.max(S.deadline, Date.now()) + 30000 }); break;
+    case 'resolve': hostResolve(); window.scrollTo(0, 0); break;
+    case 'next': hostNext(); window.scrollTo(0, 0); break;
+    case 'reset': ui.confirmReset = true; render(); break;
+    case 'reset-no': ui.confirmReset = false; render(); break;
+    case 'reset-yes': hostReset(); window.scrollTo(0, 0); break;
+    case 'm-opt': manual[S.round] = manual[S.round] || {}; manual[S.round][t] = v; ui.manualOpen = true; render(); break;
+    case 'ingest': hostIngest(); break;
+    case 'p-join': { const r = document.getElementById('roomInput'), n = document.getElementById('nameInput'); if (r) cs.room = r.value; if (n) cs.name = n.value; joinPlay(); break; }
+    case 'p-retry': connectPlay(); render(); break;
+    case 'p-leave': leavePlay(); break;
+    case 'p-team': changeTeam(Number(v)); break;
+    case 'j-team': { const r = document.getElementById('roomInput'), n = document.getElementById('nameInput'); if (r) cs.room = r.value; if (n) cs.name = n.value; cs.team = Number(v); ui.joinErr = ''; saveCs(); lastKey = ''; render(); break; }
+    case 'pick': cs.pick = v; ui.sent = false; paintPick(); paintSend(); break;
+    case 'pick-c': cs.pick = v; cs.code = ''; paintPick(); { const o = document.getElementById('codeOut'); if (o) o.hidden = true; } break;
+    case 'p-send': sendVote(); break;
+    case 'p-code': netDisconnect(); ctx.view = 'code'; lastKey = ''; render(); window.scrollTo(0, 0); break;
+    case 'c-team': {
+      const nm = document.getElementById('nameInput'); if (nm) cs.name = nm.value;
+      cs.team = Number(v) < 0 ? null : Number(v); cs.code = ''; saveCs(); lastKey = ''; render(); window.scrollTo(0, 0); break;
+    }
+    case 'c-round': cs.round = Number(v); cs.code = ''; cs.pick = null; saveCs(); lastKey = ''; render(); break;
+    case 'c-make': {
+      if (!cs.pick) { const o = document.getElementById('codeBtn'); if (o) o.textContent = 'Сначала выберите реформу'; break; }
+      cs.code = makeCode();
+      const o = document.getElementById('codeOut'), tx = document.getElementById('codeText');
+      if (o && tx) { o.hidden = false; tx.value = cs.code; tx.select(); o.scrollIntoView({ block: 'center' }); }
+      break;
+    }
+    case 'c-sel': el.select(); break;
+    case 'c-copy': {
+      const msg = document.getElementById('copyMsg');
+      const done = ok => { if (msg) msg.textContent = ok ? 'Скопировано. Отправьте в чат.' : 'Выделите код и скопируйте вручную'; };
+      try { navigator.clipboard.writeText(cs.code).then(() => done(true), () => { const tx = document.getElementById('codeText'); if (tx) tx.select(); done(false); }); }
+      catch (e) { const tx = document.getElementById('codeText'); if (tx) tx.select(); done(false); }
+      break;
+    }
+  }
+});
+document.addEventListener('change', ev => { const el = ev.target; if (el.dataset && el.dataset.act === 'autobots') ui.autoBots = el.checked; });
+document.addEventListener('input', ev => {
+  const el = ev.target;
+  if (el.id === 'nameInput') { cs.name = el.value; saveCs(); }
+  else if (el.id === 'roomInput') { cs.room = el.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); el.value = cs.room; }
+});
+document.addEventListener('toggle', ev => { if (ev.target.id === 'manualBox') ui.manualOpen = ev.target.open; }, true);
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && (ev.target.id === 'nameInput' || ev.target.id === 'roomInput') && ctx.view === 'play') { const r = document.getElementById('roomInput'), n = document.getElementById('nameInput'); if (r) cs.room = r.value; if (n) cs.name = n.value; joinPlay(); } });
+
+/* ---------- запуск ---------- */
+try { const s = JSON.parse(localStorage.getItem('sh-cs') || 'null'); if (s) { cs.name = s.name || ''; cs.room = s.room || ''; cs.joined = !!s.joined; cs.team = s.team; cs.round = s.round || 1; } } catch (e) {}
+if (/^#[A-Za-z0-9]{4}$/.test(location.hash)) playInit(); else render();
+</script>
+</body>
+</html>
